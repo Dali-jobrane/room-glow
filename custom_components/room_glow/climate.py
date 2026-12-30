@@ -178,6 +178,23 @@ class RemoteClimate(ClimateEntity, RestoreEntity):
         except (TypeError, ValueError):
             return None
 
+    async def _deliver(self, manager: Any, code: str, value: Any) -> None:
+        """Send one command; try again when an idle connection was dropped.
+
+        Every command names a fixed state, so sending it twice does no harm.
+        """
+        for wait in (0.3, 1, None):
+            try:
+                await self.hass.async_add_executor_job(
+                    manager.send_commands, self._id, [{"code": code, "value": value}]
+                )
+            except OSError:  # includes the connection errors of requests
+                if wait is None:
+                    raise
+                await asyncio.sleep(wait)
+            else:
+                return
+
     async def _send(self, *commands: tuple[str, Any]) -> None:
         """Send commands one by one, like pressing the buttons."""
         if not (found := self._find()):
@@ -188,9 +205,7 @@ class RemoteClimate(ClimateEntity, RestoreEntity):
                 await asyncio.sleep(GAP)
             self._quiet_until = time.monotonic() + QUIET
             try:
-                await self.hass.async_add_executor_job(
-                    manager.send_commands, self._id, [{"code": code, "value": value}]
-                )
+                await self._deliver(manager, code, value)
             except Exception as err:
                 raise HomeAssistantError(
                     f"The air conditioner remote did not accept {code}: {err}"
