@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.restore_state import RestoreEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -96,6 +97,7 @@ class RemoteClimate(ClimateEntity, RestoreEntity):
         self._lock = asyncio.Lock()
         self._pending_temp: int | None = None
         self._quiet_until = 0.0
+        self._recheck: Any = None
 
     def _find(self) -> tuple[Any, Any] | None:
         for manager in _managers(self.hass):
@@ -193,6 +195,22 @@ class RemoteClimate(ClimateEntity, RestoreEntity):
                 raise HomeAssistantError(
                     f"The air conditioner remote did not accept {code}: {err}"
                 ) from err
+
+        # Compare with what the hub reported once the echoes are over.
+        if self._recheck:
+            self._recheck()
+        self._recheck = async_call_later(self.hass, QUIET + 1, self._after_quiet)
+
+    @callback
+    def _after_quiet(self, _now: Any) -> None:
+        self._recheck = None
+        self._report()
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Stop the pending check."""
+        if self._recheck:
+            self._recheck()
+            self._recheck = None
 
     async def async_turn_on(self) -> None:
         """Press power, then catch up with a temperature chosen while off."""
