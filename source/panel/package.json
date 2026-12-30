@@ -1,0 +1,28 @@
+{
+  "name": "rg",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource-variable/anybody": "^6.0.1",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/geologica": "^6.0.1",
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "@fontsource-variable/jost": "^6.0.0",
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource-variable/outfit": "^6.0.0",
+    "@fontsource-variable/red-hat-display": "^6.0.0",
+    "@fontsource-variable/rubik": "^6.0.0",
+    "@fontsource-variable/sora": "^6.0.1",
+    "@fontsource-variable/urbanist": "^6.0.1",
+    "@fontsource/m-plus-rounded-1c": "^6.0.0",
+    "@fontsource/zen-maru-gothic": "^6.0.0",
+    "esbuild": "^0.28.2"
+  }
+}

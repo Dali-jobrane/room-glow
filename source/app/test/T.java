@@ -1,0 +1,5 @@
+package tn.roomglow.panel;
+public class T { static int n; static void ok(boolean b){ n++; if(!b) throw new AssertionError("test "+n); }
+ public static void main(String[] a){ int s=1320,e=420; ok(Schedule.inNight(1320,s,e)); ok(!Schedule.inNight(1319,s,e)); ok(Schedule.inNight(0,s,e)); ok(Schedule.inNight(419,s,e)); ok(!Schedule.inNight(420,s,e)); ok(!Schedule.inNight(720,s,e)); ok(Schedule.inNight(60,30,90)); ok(!Schedule.inNight(100,30,90)); ok(!Schedule.inNight(5,5,5));
+ long w=30000; ok(Schedule.level(false,80,10,4,500,w)==80); ok(Schedule.level(false,80,10,4,30000,w)==10); ok(Schedule.level(true,80,10,4,500,w)==35); ok(Schedule.level(true,80,10,4,99999,w)==4); ok(Schedule.level(false,5,10,4,99999,w)==5); ok(Schedule.level(true,20,10,4,1,w)==20); ok(Schedule.shade(0)==1f); ok(Schedule.shade(12)==0f); ok(Schedule.backlight(0)==0.01f);
+ ok(Schedule.older("2.0.0","2.1.0")); ok(!Schedule.older("2.1.0","2.1.0")); ok(!Schedule.older("2.10.0","2.9.0")); System.out.println("tests passed "+n);} }
