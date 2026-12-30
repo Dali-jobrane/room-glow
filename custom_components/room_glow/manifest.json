@@ -1,0 +1,14 @@
+{
+  "domain": "room_glow",
+  "name": "Room Glow air conditioner",
+  "after_dependencies": ["tuya"],
+  "codeowners": ["@Dali-jobrane"],
+  "config_flow": true,
+  "documentation": "https://github.com/Dali-jobrane/room-glow",
+  "integration_type": "hub",
+  "iot_class": "assumed_state",
+  "issue_tracker": "https://github.com/Dali-jobrane/room-glow/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

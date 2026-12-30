@@ -1,0 +1,6 @@
+{
+  "config": {
+    "step": { "user": { "title": "Room Glow", "description": "Add the air conditioner remotes from your Tuya infrared hub?" } },
+    "abort": { "no_tuya": "Set up the Tuya integration first.", "already_configured": "Already set up." }
+  }
+}

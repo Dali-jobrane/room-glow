@@ -1,4 +1,13 @@
 {
-  "panel": { "v": "2.2.0", "url": "room-glow.js", "note": "Settings page, PC tile and smart charging" },
-  "app": { "v": 2, "name": "1.1", "url": "room-glow.apk", "note": "Dim screen when idle, battery reporting, in-app updates" }
+  "panel": {
+    "v": "2.3.0",
+    "url": "room-glow.js",
+    "note": "Full air conditioner remote: 16 to 30 degrees, modes and fan"
+  },
+  "app": {
+    "v": 2,
+    "name": "1.1",
+    "url": "room-glow.apk",
+    "note": "Dim screen when idle, battery reporting, in-app updates"
+  }
 }

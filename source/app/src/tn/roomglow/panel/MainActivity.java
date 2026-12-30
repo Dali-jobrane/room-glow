@@ -40,7 +40,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    static final String PANEL = "2.2.0"; // version of assets/panel.js
+    static final String PANEL = "2.3.0"; // version of assets/panel.js
     private final Handler h = new Handler();
     private Prefs prefs;
     private WebView web;
