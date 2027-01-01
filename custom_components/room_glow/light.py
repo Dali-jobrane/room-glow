@@ -19,9 +19,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN, SIGNAL_STRIP
+from .const import DOMAIN, SIGNAL_SPEED, SIGNAL_STRIP
 
-EFFECTS = ["Fade", "Soft", "Jump"]
 QUIET_AFTER = 15 * 60  # the tablet reports every 5 minutes
 
 
@@ -32,12 +31,19 @@ async def async_setup_entry(
     light: StripLight | None = None
 
     @callback
-    def report(status: str) -> None:
+    def report(data: dict[str, Any]) -> None:
         nonlocal light
+        status = data["status"]
+        if status == "ok" and (modes := data.get("modes")):
+            keep = {"strip": True, "modes": modes, "name": data.get("name", "")}
+            if any(entry.data.get(key) != value for key, value in keep.items()):
+                hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, **keep}
+                )
         if light is None:
             if status != "ok":
                 return
-            light = StripLight(True)
+            light = StripLight(True, entry)
             async_add_entities([light])
             if not entry.data.get("strip"):
                 hass.config_entries.async_update_entry(
@@ -47,7 +53,7 @@ async def async_setup_entry(
         light.report(status)
 
     if entry.data.get("strip"):
-        light = StripLight(False)
+        light = StripLight(False, entry)
         async_add_entities([light])
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_STRIP, report))
 
@@ -63,15 +69,16 @@ class StripLight(LightEntity, RestoreEntity):
     _attr_color_mode = ColorMode.RGB
     _attr_supported_color_modes = {ColorMode.RGB}
     _attr_supported_features = LightEntityFeature.EFFECT
-    _attr_effect_list = EFFECTS
     _attr_device_info = DeviceInfo(
         identifiers={(DOMAIN, "bluetooth_strip")}, name="RGB light"
     )
 
-    def __init__(self, linked: bool) -> None:
+    def __init__(self, linked: bool, entry: ConfigEntry) -> None:
         """Start off; the last look is restored later."""
         self._seen = time.monotonic() if linked else None
         self._seq = 0
+        self._entry = entry
+        self._speed = 50
         self._attr_is_on = False
         self._attr_rgb_color = (255, 120, 60)
         self._attr_brightness = 255
@@ -83,10 +90,17 @@ class StripLight(LightEntity, RestoreEntity):
         return self._seen is not None and time.monotonic() - self._seen < QUIET_AFTER
 
     @property
+    def effect_list(self) -> list[str]:
+        """Every moving mode that the model of the strip knows."""
+        return self._entry.data.get("modes", [])
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """The number tells the tablet about a new command; the rest survives being off."""
         return {
             "strip_seq": self._seq,
+            "speed": self._speed,
+            "strip_model": self._entry.data.get("name", ""),
             "last_rgb": list(self._attr_rgb_color),
             "last_brightness": self._attr_brightness,
         }
@@ -101,13 +115,18 @@ class StripLight(LightEntity, RestoreEntity):
                 self._attr_rgb_color = tuple(int(x) for x in rgb)
             if isinstance(level := last.attributes.get("last_brightness"), (int, float)):
                 self._attr_brightness = max(1, min(255, int(level)))
-            if (effect := last.attributes.get(ATTR_EFFECT)) in EFFECTS:
+            if (effect := last.attributes.get(ATTR_EFFECT)) in self.effect_list:
                 self._attr_effect = effect
+            if isinstance(speed := last.attributes.get("speed"), int):
+                self._speed = max(1, min(100, speed))
 
         @callback
         def look(_now: datetime) -> None:
             self.async_write_ha_state()
 
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_SPEED, self._set_speed)
+        )
         self.async_on_remove(
             async_track_time_interval(self.hass, look, timedelta(minutes=1))
         )
@@ -117,6 +136,12 @@ class StripLight(LightEntity, RestoreEntity):
         """Take over what the tablet says about the connection."""
         self._seen = time.monotonic() if status == "ok" else None
         self.async_write_ha_state()
+
+    @callback
+    def _set_speed(self, speed: int) -> None:
+        """Change how fast the moving mode runs."""
+        self._speed = speed
+        self._changed()
 
     @callback
     def _changed(self) -> None:
@@ -134,7 +159,7 @@ class StripLight(LightEntity, RestoreEntity):
             self._attr_brightness = max(1, kwargs[ATTR_BRIGHTNESS])
         if ATTR_EFFECT in kwargs:
             effect = kwargs[ATTR_EFFECT]
-            self._attr_effect = effect if effect in EFFECTS else None
+            self._attr_effect = effect if effect in self.effect_list else None
         self._changed()
 
     async def async_turn_off(self, **kwargs: Any) -> None:

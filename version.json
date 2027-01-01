@@ -1,13 +1,13 @@
 {
   "panel": {
-    "v": "2.4.0",
+    "v": "2.5.0",
     "url": "room-glow.js",
-    "note": "Bluetooth RGB strip: any color, brightness and moving light"
+    "note": "All RGB modes with speed"
   },
   "app": {
-    "v": 3,
-    "name": "1.2",
+    "v": 4,
+    "name": "1.3",
     "url": "room-glow.apk",
-    "note": "Controls the RGB strip over Bluetooth"
+    "note": "All RGB modes with speed"
   }
 }

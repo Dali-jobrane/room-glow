@@ -19,6 +19,24 @@
         "status": {
           "name": "Status",
           "description": "ok, lost or none."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Bluetooth name of the strip."
+        },
+        "modes": {
+          "name": "Modes",
+          "description": "The moving modes the strip knows."
+        }
+      }
+    },
+    "strip_speed": {
+      "name": "Set the light strip speed",
+      "description": "How fast the moving mode of the light strip runs.",
+      "fields": {
+        "speed": {
+          "name": "Speed",
+          "description": "1 is the slowest and 100 the fastest."
         }
       }
     }

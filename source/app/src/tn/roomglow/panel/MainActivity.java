@@ -40,7 +40,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    static final String PANEL = "2.4.0"; // version of assets/panel.js
+    static final String PANEL = "2.5.0"; // version of assets/panel.js
     private final Handler h = new Handler();
     private Prefs prefs;
     private WebView web;
@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private void open() {
         h.removeCallbacks(retry);
         String base = WebSettings.getDefaultUserAgent(this);
-        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.2" + (prefs.lite() ? " lite" : ""));
+        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.3" + (prefs.lite() ? " lite" : ""));
         loaded = prefs.url() + prefs.lite();
         failed = false;
         say("\u062c\u0627\u0631\u064d \u0641\u062a\u062d \u0627\u0644\u0644\u0648\u062d\u0629");
@@ -146,8 +146,14 @@ public final class MainActivity extends Activity {
     /** Called from the page. These run on another thread. */
     private final class Bridge {
         @JavascriptInterface public void night(final boolean on) { runOnUiThread(new Runnable() { @Override public void run() { sleeping = on; light(true); } }); }
-        @JavascriptInterface public int version() { return 3; }
-        /** How the light strip should look now: {"on":true,"rgb":[255,0,0],"level":60,"fx":""}. */
+        @JavascriptInterface public int version() { return 4; }
+        /** The linked strip and every moving mode its model knows. */
+        @JavascriptInterface public String stripInfo() {
+            JSONObject o = new JSONObject();
+            try { o.put("name", prefs.stripName()); o.put("modes", prefs.strip().isEmpty() ? new org.json.JSONArray() : new org.json.JSONArray(StripCode.of(prefs.stripName()).modes().keySet())); } catch (JSONException e) { /* plain text and numbers only */ }
+            return o.toString();
+        }
+        /** How the light strip should look now: {"on":true,"rgb":[255,0,0],"level":60,"fx":"","speed":50}. */
         @JavascriptInterface public void strip(final String json) { runOnUiThread(new Runnable() { @Override public void run() { paintStrip(json); } }); }
         /** Opens the page where a strip is linked. */
         @JavascriptInterface public void pairStrip() { runOnUiThread(new Runnable() { @Override public void run() { startActivity(new Intent(MainActivity.this, SettingsActivity.class).putExtra("pair", true)); } }); }
@@ -197,7 +203,7 @@ public final class MainActivity extends Activity {
         try {
             JSONObject o = new JSONObject(json);
             org.json.JSONArray c = o.getJSONArray("rgb");
-            Strip.get(this).show(new StripCode.Look(o.getBoolean("on"), c.getInt(0), c.getInt(1), c.getInt(2), o.getInt("level"), o.optString("fx")));
+            Strip.get(this).show(new StripCode.Look(o.getBoolean("on"), c.getInt(0), c.getInt(1), c.getInt(2), o.getInt("level"), o.optString("fx"), o.optInt("speed", 50)));
         } catch (JSONException e) { /* a newer panel; ignore what this app cannot read */ }
     }
     private void tellStrip() { web.evaluateJavascript("window.rgStrip&&window.rgStrip('" + Strip.get(this).link() + "')", null); }

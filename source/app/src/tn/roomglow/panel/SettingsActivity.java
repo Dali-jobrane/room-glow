@@ -150,7 +150,7 @@ public final class SettingsActivity extends Activity {
             if (Strip.OK.equals(k)) { s.listen(null); h.postDelayed(new Runnable() { @Override public void run() { ask(); } }, 1500); }
             else if (Strip.LOST.equals(k)) { s.listen(null); s.forget(); pair.setEnabled(true); strip(); if (!isFinishing()) new AlertDialog.Builder(SettingsActivity.this).setTitle("لم ينجح الاتصال").setMessage("أغلق تطبيق LotusLamp X في كل الهواتف، ثم أعد المحاولة.").setPositiveButton("حسنًا", null).show(); }
         } });
-        s.show(new StripCode.Look(true, 0, 0, 255, 100, ""));
+        s.show(new StripCode.Look(true, 0, 0, 255, 100, "", 50));
     }
 
     private void ask() {

@@ -25,8 +25,9 @@ export async function check(url) {
   if (m.panel && older(window.rgVersion, m.panel.v)) o.panel = Object.assign({}, m.panel, { url: new URL(m.panel.url, url).href }); const v = appVersion(); if (m.app && app() && (v || 1) < m.app.v) o.app = Object.assign({}, m.app, { url: new URL(m.app.url, url).href, manual: !v }); return o;
 }
 export async function applyPanel(hass, code) {
-  if (!code.startsWith("/* Room Glow") || !code.includes('"room-glow"')) throw new Error("not the panel file"); const w = (m) => hass.callWS(m), l = await w({ type: "lovelace/resources" }), cur = l.find((x) => /room-glow|Room%20Glow/.test(x.url) && !x.url.includes("rgSetup")), url = "data:text/javascript;charset=utf-8," + encodeURIComponent(code);
+  if (!code.startsWith("/* Room Glow") || !code.includes('"room-glow"')) throw new Error("not the panel file"); const w = (m) => hass.callWS(m), l = (await w({ type: "lovelace/resources" })).filter((x) => /^data:[^,]*,(%2F|\/)\*(%20| )Room(%20| )Glow/.test(x.url) || /\/room-glow\.js/.test(x.url)), cur = l[0], url = "data:text/javascript;charset=utf-8," + encodeURIComponent(code);
   await w(cur ? { type: "lovelace/resources/update", resource_id: cur.id, res_type: "module", url } : { type: "lovelace/resources/create", res_type: "module", url });
+  for (const x of l.slice(1)) await w({ type: "lovelace/resources/delete", resource_id: x.id }); // only one copy may stay, or an old one can win
 }
 export const base64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
 export async function install(hass, u) {
