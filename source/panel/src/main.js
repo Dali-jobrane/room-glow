@@ -5,8 +5,9 @@ import { I, SKY, segs, setSegs } from "./icons.js";
 import { Room, Liquid, skyColors } from "./room.js";
 import { KEY, BAT, merge, check, install, ensureDash, ensureBattery, app } from "./settings.js";
 import "./studio.js";
+import { isMelk, label, GROUPS, group, draw } from "./modes.js";
 
-const VERSION = "2.5.0";
+const VERSION = "2.6.0";
 // The Bluetooth strip: name, color, what the button shows
 const STRIP = [["Red", [255, 0, 0]], ["Orange", [255, 70, 0]], ["Yellow", [255, 170, 0]], ["Green", [0, 255, 0]], ["Cyan", [0, 255, 200]], ["Blue", [0, 0, 255]], ["Purple", [130, 0, 255]], ["Pink", [255, 0, 110]], ["Warm", [255, 120, 30]], ["White", [255, 255, 255]]];
 // name, LCD label, icon, colour of the moving air
@@ -17,9 +18,6 @@ const APPS = { "com.mitv.livetv": "Live TV", "com.electrosat.launcher": "Electro
 const LAUNCH = [["YouTube", "https://www.youtube.com"], ["Netflix", "netflix://"], ["Prime Video", "https://app.primevideo.com"], ["Disney+", "https://www.disneyplus.com"]];
 const PRESETS = [["Candle", { k: 2500, b: 14 }, "#ffb873", "#e0702a"], ["Warm", { k: 2800, b: 55 }, "#ffd3a1", "#f0994e"], ["Reading", { k: 4000, b: 100 }, "#ffeedb", "#e8b98a"], ["Daylight", { k: 6500, b: 100 }, "#eef5ff", "#8fb4e6"], ["Sunset", { hs: [14, 88], b: 55 }, "#ff9a78", "#d8364f"], ["Ocean", { hs: [205, 82], b: 50 }, "#7ad0ff", "#1c5fd0"], ["Forest", { hs: [138, 66], b: 42 }, "#8cf0ae", "#1f8f5a"], ["Violet", { hs: [276, 72], b: 42 }, "#cfa0ff", "#6a2fd6"]];
 const ASKS = [["Shuffle my likes", "shuffle my liked songs on Spotify"], ["Chill", "play chill music on Spotify"], ["Focus", "play focus music on Spotify"], ["Party", "play party hits on Spotify"], ["Sleep", "play sleep music on Spotify"]];
-// Colors shown next to a mode, taken from the words in its name
-const HUES = { red: "#ff2a2a", green: "#28e65a", blue: "#3b5bff", yellow: "#ffd02e", cyan: "#2fe6e0", magenta: "#ff3bd0", white: "#ffffff" };
-const modeArt = (n) => { const w = n.toLowerCase(), c = /3 colors/.test(w) ? ["red", "green", "blue"] : Object.keys(HUES).filter((k) => w.includes(k)), l = (c.length ? c : ["red", "yellow", "green", "cyan", "blue", "magenta"]).map((k) => HUES[k]); if (l.length === 1) return /^flash/.test(w) ? `repeating-linear-gradient(90deg,${l[0]} 0 6px,#1a1620 6px 12px)` : `linear-gradient(90deg,#1a1620,${l[0]},#1a1620)`; return /^(jump|flash)/.test(w) ? `linear-gradient(90deg,${l.map((x, i) => `${x} ${(i * 100) / l.length}% ${((i + 1) * 100) / l.length}%`).join(",")})` : `linear-gradient(90deg,${l.join(",")})`; };
 const hex2hs = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16)), x = Math.max(r, g, b), n = Math.min(r, g, b), d = x - n; return [d ? Math.round(60 * (x === r ? ((g - b) / d + 6) % 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4)) % 360 : 0, x ? Math.round((d / x) * 100) : 0]; };
 const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const NAV = (to) => { history.pushState(null, "", to); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); };
@@ -58,13 +56,13 @@ const HTML = `<div class="room"><div class="sky"><canvas class="gl"></canvas><ca
  <div class="up fxs" style="--i:4"><div class="h3">Moving light</div><div class="chips"></div></div><button class="tg sync up" role="switch" style="--i:5;margin-top:16px"><span class="sw"></span>Follow the album cover</button></div></section>
 
 <section class="v stripv">${back}<div class="sv"><div class="shd up"><div class="shn"><div class="h3">RGB light</div><div class="s sst"></div></div><div class="chips stabs"><button class="chip" data-st="c">Color</button><button class="chip" data-st="m">Modes</button></div><button class="pw spw" aria-label="RGB light power">${I("power")}</button></div>
-  <div class="led big up" style="--i:1"><i></i></div>
+  <div class="led big up" style="--i:1"><i></i><canvas width="480" height="20"></canvas></div>
   <div class="up sbx" style="--i:2"><div class="h3">Brightness</div><div class="sl sbr" role="slider" tabindex="0" aria-label="RGB light brightness"><i></i></div></div>
   <div class="up pc1" style="--i:3"><div class="h3">Color</div><div class="sl hue" role="slider" tabindex="0" aria-label="RGB light color"><i></i></div></div>
   <div class="pre five up pc1" style="--i:4">${STRIP.map((p, i) => `<button data-sc="${i}"><i style="--o1:rgb(${p[1]});--o2:rgb(${p[1].map((x) => Math.round(x * 0.62))})"></i>${p[0]}</button>`).join("")}</div>
   <div class="up pm1 spx" style="--i:3"><div class="h3">Speed</div><div class="sl ssp" role="slider" tabindex="0" aria-label="Mode speed"><i></i></div></div>
   <div class="up pm1 mnav" style="--i:4"><button class="rd" data-sn="-1" aria-label="Previous mode">${I("left")}</button><div class="mnm"></div><button class="rd nx" data-sn="1" aria-label="Next mode">${I("left")}</button></div>
-  <div class="up pm1 mls" style="--i:5"></div></div></section>
+  <div class="up pm1 mlw" style="--i:5"><div class="chips mgs"></div><div class="mls"></div></div></div></section>
 
 <section class="v tvv">${back}<div class="pad up"><span class="ar U">${I("up")}</span><span class="ar D">${I("down")}</span><span class="ar L">${I("left")}</span><span class="ar R">${I("right")}</span><div class="ok">OK</div><div class="fing"></div><p>Swipe to move, tap the middle to choose</p></div>
  <div class="tr"><div class="hd up"><div><div class="h3">TV</div><div class="s tva"></div></div><button class="pw tvp" aria-label="TV power">${I("power")}</button></div>
@@ -143,7 +141,7 @@ class RoomGlow extends HTMLElement {
     this.fit(); this.sec = setInterval(() => this.clock(), 1000); this.loop = (t) => { if (!this.run) return; if (this.lite) return this.liteLoop(t); this.raf = requestAnimationFrame(this.loop); this.frame(t); }; this.raf = requestAnimationFrame(this.loop); if (this.h) { this.forecasts(); this.startup(); }
   }
   disconnectedCallback() {
-    this.run = false; cancelAnimationFrame(this.raf); clearTimeout(this.lt); clearInterval(this.sec); this.ro && this.ro.disconnect(); removeEventListener("resize", this.onR); removeEventListener("scroll", this.onS); removeEventListener("keydown", this.onK); document.removeEventListener("fullscreenchange", this.onF);
+    this.run = false; cancelAnimationFrame(this.raf); clearTimeout(this.lt); clearInterval(this.sec); clearInterval(this.artT); this.artT = 0; this.ro && this.ro.disconnect(); removeEventListener("resize", this.onR); removeEventListener("scroll", this.onS); removeEventListener("keydown", this.onK); document.removeEventListener("fullscreenchange", this.onF);
     this.unsub(); this.setSub && this.setSub.then((f) => f && f()).catch(() => {}); clearInterval(this.upT); this.started = false; if (this.kio) this.kiosk(false, true);
   }
 
@@ -221,14 +219,24 @@ class RoomGlow extends HTMLElement {
   }
   paintStrip() {
     const s = this.S.strip, live = !!s && !s.dead; cls(this.room, "st", live); cls(this.room, "ston", live && s.on); if (!live) { txt(this.q(".rgb .s"), "On / off"); txt(this.q(".sst"), "The tablet can't reach the strip right now"); if (this.view === "stripv") txt(this.q(".sst"), "The tablet can't reach the strip right now"); return; }
-    const c = this.dragH ? this.hueC : s.rgb, t = !s.on ? "Off" : s.fx ? `${s.fx}, ${s.b}%` : `On, ${s.b}%`; txt(this.q(".rgb .s"), t); txt(this.q(".sst"), t); this.style.setProperty("--strip", rgba(c)); cls(this.room, "stfx", s.on && !!s.fx); cls(this.q(".spw"), "on", s.on);
+    const c = this.dragH ? this.hueC : s.rgb, t = !s.on ? "Off" : s.fx ? `${label(s.modes, s.fx)}, ${s.b}%` : `On, ${s.b}%`; txt(this.q(".rgb .s"), t); txt(this.q(".sst"), t); this.style.setProperty("--strip", rgba(c)); cls(this.room, "stfx", s.on && !!s.fx); cls(this.q(".spw"), "on", s.on);
     if (!this.dragH) { const x = Math.max(...c), n = Math.min(...c), d = x - n, h = d ? 60 * (x === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : x === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4) : 0; this.hueP = h / 360; this.q(".hue").style.setProperty("--p", this.hueP); } if (!this.dragB) this.q(".sbr").style.setProperty("--p", s.b / 100);
-    if (!this.dragS) this.q(".ssp").style.setProperty("--p", s.sp / 100); const ml = this.q(".mls"), key = s.modes.join("|"), tab = this.stab || "c"; cls(this.q(".sv"), "md", tab === "m"); this.qa("[data-st]").forEach((e) => cls(e, "on", e.dataset.st === tab));
-    if (ml.dataset.k !== key) { ml.dataset.k = key; ml.innerHTML = s.modes.length ? s.modes.map((x, i) => `<button data-sf="${i}"><i style="background:${modeArt(x)}"></i><span>${esc(x)}</span></button>`).join("") : '<div class="s">Update the tablet app to see every mode</div>'; }
-    const at = s.on ? s.modes.indexOf(s.fx) : -1; txt(this.q(".mnm"), at < 0 ? "Choose a mode" : s.fx); if (this.msel !== at) { const b = ml.children; if (b[this.msel]) b[this.msel].classList.remove("on"); if (at >= 0 && b[at]) { b[at].classList.add("on"); this.showMode(); } this.msel = at; } else if (at >= 0 && ml.children[at]) ml.children[at].classList.add("on"); this.qa("[data-sc]").forEach((e) => cls(e, "on", s.on && !s.fx && STRIP[+e.dataset.sc][1].join() === c.join()));
+    if (!this.dragS) this.q(".ssp").style.setProperty("--p", s.sp / 100); const tab = this.stab || "c"; cls(this.q(".sv"), "md", tab === "m"); this.qa("[data-st]").forEach((e) => cls(e, "on", e.dataset.st === tab)); this.paintModes2(s);
+    this.qa("[data-sc]").forEach((e) => cls(e, "on", s.on && !s.fx && STRIP[+e.dataset.sc][1].join() === c.join()));
   }
-  showMode() { const l = this.q(".mls"), e = l.children[this.S.strip ? this.S.strip.modes.indexOf(this.S.strip.fx) : -1]; if (!e || !l.clientHeight) return; const t = e.offsetTop; if (t < l.scrollTop || t + e.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = t - (l.clientHeight - e.offsetHeight) / 2; }
-  mode(i) { const s = this.S.strip; if (!s || !s.modes.length) return; const n = s.modes[(i + s.modes.length) % s.modes.length]; return this.strip(true, { effect: n }, { fx: n }, false); }
+paintModes2(s) {
+    const ml = this.q(".mls"), gs = this.q(".mgs"), M = s.modes, nm = (x) => label(M, x), many = isMelk(M), i = s.on ? M.indexOf(s.fx) : -1; if (many && (!this.mg || (i >= 0 && this.mfx !== s.fx))) this.mg = i >= 0 ? group(nm(s.fx)) : "Basic"; this.mfx = s.fx; const key = M.length + (M[1] || "") + (many ? this.mg : "");
+    if (ml.dataset.k !== key) { ml.dataset.k = key; this.mord = M.map((x, k) => k).filter((k) => !many || (k < 213 && group(nm(M[k])) === this.mg)); gs.innerHTML = many ? GROUPS.map((g) => `<button class="chip" data-mg="${g}">${g}</button>`).join("") : ""; gs.style.display = many ? "" : "none"; ml.innerHTML = M.length ? this.mord.map((k) => `<button data-sf="${k}"><canvas width="240" height="14"></canvas><span>${esc(nm(M[k]))}</span></button>`).join("") : '<div class="s">Update the tablet app to see every mode</div>'; ml.scrollTop = 0; this.msel = null; const gc = gs.querySelector(`[data-mg="${this.mg}"]`); if (gc) gs.scrollLeft = gc.offsetLeft - gs.offsetLeft - 60; }
+    this.qa("[data-mg]").forEach((e) => cls(e, "on", e.dataset.mg === this.mg)); txt(this.q(".mnm"), i < 0 ? "Choose a mode" : nm(s.fx)); const at = this.mord.indexOf(i); if (this.msel !== at) { Array.from(ml.children).forEach((e, k) => cls(e, "on", k === at)); this.msel = at; this.showMode(); }
+    if (!this.artT) this.artT = setInterval(() => this.playModes(), this.lite ? 130 : 70);
+  }
+  // Only the pictures in sight are drawn, and only while this page is open.
+  playModes() {
+    const s = this.S.strip; if (!this.run || this.view !== "stripv" || !s || s.dead || document.hidden || this.resting) return; const t = performance.now() / 1000; if (s.on && s.fx) draw(this.q(".led.big canvas"), label(s.modes, s.fx), (this.bt2 = (this.bt2 || 0) + (this.lite ? 0.13 : 0.07) * (0.25 + s.sp / 66)), 60);
+    if (this.stab !== "m") return; const l = this.q(".mls"), top = l.scrollTop - 70, end = l.scrollTop + l.clientHeight; Array.from(l.children).forEach((e) => { if (e.dataset.sf && e.offsetTop > top && e.offsetTop < end) draw(e.firstChild, label(s.modes, s.modes[+e.dataset.sf]), t, 20); });
+  }
+  showMode() { const l = this.q(".mls"), e = l.children[this.msel]; if (!e || !l.clientHeight) return; const t = e.offsetTop; if (t < l.scrollTop || t + e.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = t - (l.clientHeight - e.offsetHeight) / 2; }
+  mode(i) { const s = this.S.strip; if (!s || !s.modes[i]) return; return this.strip(true, { effect: s.modes[i] }, { fx: s.modes[i] }, false); }
   speed(v, final) { const s = this.S.strip; if (!s || s.dead) return; this.ov.strip = Object.assign({}, this.ov.strip && this.ov.strip.until > Date.now() ? this.ov.strip : {}, { sp: v, until: Date.now() + 2500 }); s.sp = v; this.paintStrip(); clearTimeout(this.spt); const send = () => { this.sps = Date.now(); this.act("room_glow", "strip_speed", { speed: v }); }, w = 250 - (Date.now() - (this.sps || 0)); final || w <= 0 ? send() : (this.spt = setTimeout(send, w)); }
   // final: send now. Otherwise at most four times a second while a finger moves.
   strip(on, data, show, final) {
@@ -420,7 +428,7 @@ class RoomGlow extends HTMLElement {
         if (b.classList.contains("pp")) { const m = this.S.music; return m && m.has ? this.media(m.playing ? "media_pause" : "media_play") : this.spotify(); } if (d.m) return this.media(d.m); if (b.classList.contains("mu")) return this.media("volume_mute", { is_volume_muted: !this.S.music.muted });
         if (d.say) return this.askFor(d.say, b.textContent.replace(/^More /, "")); if (b.classList.contains("sync")) return this.setFollow(!this.follow); if (b.classList.contains("slp")) return this.voice("set a sleep timer for 30 minutes", "Music will stop in 30 minutes");
         if (b.classList.contains("bp")) { this.beeps = !this.beeps; store.set("beep", this.beeps ? "1" : "0"); this.audio(); this.beep(true); return this.paintBeep(); }
-        if (b.classList.contains("rgo")) return this.S.strip && !this.S.strip.dead ? this.go("stripv") : app() && app().pairStrip ? app().pairStrip() : null; if (b.classList.contains("spw")) return this.strip(!(this.S.strip && this.S.strip.on), {}, {}, true); if (d.sc) { const c = STRIP[+d.sc][1]; return this.strip(true, { rgb_color: c }, { rgb: c, fx: "" }, true); } if (d.sf) return this.mode(+d.sf); if (d.sn) { const s = this.S.strip, at = s ? s.modes.indexOf(s.fx) : -1; return this.mode(at < 0 ? (d.sn > 0 ? 0 : -1) : at + +d.sn); } if (d.st) { this.stab = d.st; this.paintStrip(); return this.showMode(); }
+        if (b.classList.contains("rgo")) return this.S.strip && !this.S.strip.dead ? this.go("stripv") : app() && app().pairStrip ? app().pairStrip() : null; if (b.classList.contains("spw")) return this.strip(!(this.S.strip && this.S.strip.on), {}, {}, true); if (d.sc) { const c = STRIP[+d.sc][1]; return this.strip(true, { rgb_color: c }, { rgb: c, fx: "" }, true); } if (d.sf) return this.mode(+d.sf); if (d.sn) { const o = this.mord || [], at = this.msel == null ? -1 : this.msel; return this.mode(o[at < 0 ? (d.sn > 0 ? 0 : o.length - 1) : (at + +d.sn + o.length) % o.length]); } if (d.mg) { this.mg = d.mg; return this.paintStrip(); } if (d.st) { this.stab = d.st; this.paintStrip(); return this.showMode(); }
         if (b.classList.contains("acp")) return this.acPower(b); if (d.step) return this.acStep(+d.step, b); if (d.q) { if (d.q[0] === "x") { this.fire(b); return this.act("scene", "turn_on", {}, d.q.slice(1)); } if (d.q === "am" || d.q === "af") { if (this.S.ac.dead) return this.say("The infrared hub is offline. Check its power and Wi-Fi"); const L = Object.keys(d.q === "am" ? ACM : ACF), c = d.q === "am" ? this.S.ac.mode : this.S.ac.fan, n = L[(L.indexOf(c) + 1) % L.length]; return d.q === "am" ? this.acMode(this.S.ac.on ? n : c, b) : this.acFan(n, b); } if (d.q === "tm") { if (!this.S.ac.on && !this.S.ac.ends) return this.say("Turn the air conditioner on first"); const L = [30, 60, 120, 240, 0], left = this.S.ac.ends ? (this.S.ac.ends - Date.now()) / 6e4 : -1, n = left < 0 ? 0 : L.findIndex((x) => x > left + 1); this.fire(b); return this.acTimer(L[n < 0 ? 4 : n]); } return this.acTemp(+d.q.slice(1), b); } if (d.tm) return this.acTimer(+d.tm); if (d.am || d.af) return this.S.ac.dead ? this.say("The infrared hub is offline. Check its power and Wi-Fi") : d.am ? this.acMode(d.am, b) : this.acFan(d.af, b);
         if (b.classList.contains("tvp")) return this.tvPower(); if (d.app) return this.S.tv.on ? this.act("remote", "turn_on", { activity: LAUNCH[+d.app][1] }, this.c.tv_state).then((ok) => ok && this.say(`Opening ${LAUNCH[+d.app][0]}`)) : this.say("The TV is off. Use its power button first"); if (d.k && d.r == null) return this.key(d.k);
         if (b.classList.contains("more")) return this.go("lampv");

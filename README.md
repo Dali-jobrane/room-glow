@@ -12,3 +12,4 @@ The app opens a local Home Assistant address by default. Change it in the app wi
 The code is in `source/`. The signing key is never stored here.
 
 The Bluetooth strip commands follow [elkbledom](https://github.com/dave-code-ruiz/elkbledom) (MIT).
+Mode names of MELK strips follow [elk-lights](https://github.com/malpacos/elk-lights) (MIT).

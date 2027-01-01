@@ -1,8 +1,8 @@
 {
   "panel": {
-    "v": "2.5.0",
+    "v": "2.6.0",
     "url": "room-glow.js",
-    "note": "All RGB modes with speed"
+    "note": "Moving pictures and real names for all 213 RGB modes"
   },
   "app": {
     "v": 4,
