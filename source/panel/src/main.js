@@ -7,7 +7,7 @@ import { KEY, BAT, merge, check, install, ensureDash, ensureBattery, app } from 
 import "./studio.js";
 import { isMelk, label, GROUPS, group, draw, suit, seed, STYLES } from "./modes.js";
 
-const VERSION = "2.11.0";
+const VERSION = "2.12.0";
 // The Bluetooth strip: name, color, what the button shows
 const STRIP = [["Red", [255, 0, 0]], ["Orange", [255, 70, 0]], ["Yellow", [255, 170, 0]], ["Green", [0, 255, 0]], ["Cyan", [0, 255, 200]], ["Blue", [0, 0, 255]], ["Purple", [130, 0, 255]], ["Pink", [255, 0, 110]], ["Warm", [255, 120, 30]], ["White", [255, 255, 255]]];
 // name, LCD label, icon, colour of the moving air
@@ -36,7 +36,7 @@ const HTML = `<div class="room"><div class="sky"><canvas class="gl"></canvas><ca
   <div class="t music" data-go="player"><div class="cov"><img alt=""><img alt=""></div><div class="shade"></div><div class="vinyl"><div class="lab"></div><div class="sheen"></div></div><div class="mhead">${eq}<span>Echo Spot</span><button class="rd" data-go="player" aria-label="Open player">${I("disc")}</button></div>
    <div class="mbody"><div class="mt" dir="auto"></div><div class="ma" dir="auto"></div><div class="prog"><i></i></div><div class="mc"><button class="rd trk" data-m="media_previous_track" aria-label="Previous song">${I("prev")}</button><button class="rd pp trk" aria-label="Play or pause">${I("play")}</button><button class="rd trk" data-m="media_next_track" aria-label="Next song">${I("next")}</button><button class="go">${I("play")}<span><u>Play </u>Spotify</span></button></div></div></div>
   <div class="t air" data-go="climate">${unit("mini")}<div class="st s"></div><div class="acr"><button class="pw acp" aria-label="Air conditioner power">${I("power")}</button><button class="rd" data-step="-1" aria-label="Cooler">${I("minus")}</button><div class="tmp"></div><button class="rd" data-step="1" aria-label="Warmer">${I("plus")}</button></div></div>
-  <div class="t tvt" data-go="tvv"><div class="scr"></div><div class="tx"><h3>TV</h3><div class="s tva"></div></div><button class="rd tvp" aria-label="TV power">${I("power")}</button></div>
+  <div class="t tvt" data-go="tvv"><div class="gcov"><img alt=""></div><div class="scr"></div><div class="tx"><h3 class="tvn">TV</h3><div class="s tva"></div></div><button class="rd tvp" aria-label="TV power">${I("power")}</button></div>
   <div class="t rgb" role="button" tabindex="0" aria-label="RGB light"><div class="rw"><span class="h3">RGB light</span><span class="s">On / off</span></div><div class="ledw"><div class="led"><i></i></div><button class="rd rgo" aria-label="RGB light colors">${I("palette")}</button></div></div>
   <div class="t sm cmp"><div class="tx"><h3></h3><div class="s">Alexa</div></div><button class="rd" data-pc="on" aria-label="Turn the computer on">${I("power")}</button><button class="rd off" data-pc="off" aria-label="Shut the computer down">${I("moon")}</button></div></div></section>
 
@@ -67,6 +67,7 @@ const HTML = `<div class="room"><div class="sky"><canvas class="gl"></canvas><ca
 
 <section class="v tvv">${back}<div class="pad up"><span class="ar U">${I("up")}</span><span class="ar D">${I("down")}</span><span class="ar L">${I("left")}</span><span class="ar R">${I("right")}</span><div class="ok">OK</div><div class="fing"></div><p>Swipe to move, tap the middle to choose</p></div>
  <div class="tr"><div class="hd up"><div><div class="h3">TV</div><div class="s tva"></div></div><button class="pw tvp" aria-label="TV power">${I("power")}</button></div>
+ <div class="gm up" style="--i:1"><img alt=""><div><div class="s">Playing on PS5</div><b class="gmn"></b></div></div>
  <div class="rk up" style="--i:1"><div class="roc"><button data-k="VOLUME_UP" data-r aria-label="Volume up">${I("plus")}</button><span>Vol</span><button data-k="VOLUME_DOWN" data-r aria-label="Volume down">${I("minus")}</button></div>
  <div class="ks">${[["BACK", "back", "Back"], ["HOME", "home", "Home"], ["MENU", "menu", "Menu"], ["MEDIA_PREVIOUS", "prev", "Previous"], ["MEDIA_PLAY_PAUSE", "play", "Play"], ["MEDIA_NEXT", "next", "Next"], ["MUTE", "mute", "Mute"], ["GUIDE", "guide", "Guide"], ["SETTINGS", "sliders", "Settings"]].map((k) => `<button data-k="${k[0]}">${I(k[1])}${k[2]}</button>`).join("")}</div>
  <div class="roc"><button data-k="CHANNEL_UP" data-r aria-label="Channel up">${I("up")}</button><span>Ch</span><button data-k="CHANNEL_DOWN" data-r aria-label="Channel down">${I("down")}</button></div></div>
@@ -185,7 +186,8 @@ class RoomGlow extends HTMLElement {
     this.extra = ids.map((i) => /^scene\.(?:[a-z0-9_]*_)?air_(?!on$|off$)([a-z][a-z0-9_]*)$/.exec(i)).filter(Boolean).map((m) => ({ id: m[0], n: m[1].replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase()) })).slice(0, 1);
     const tp = c.tv_player || (c.tv_state || "").replace(/^remote\./, "media_player."), e = (c.speaker || "").replace("media_player.", "");
     this.ent = { tvp: st[tp] ? tp : null, timer: st[c.air_timer] ? c.air_timer : st["timer.ac_off_timer"] ? "timer.ac_off_timer" : null, alarm: "sensor." + e + "_next_alarm", motion: "binary_sensor." + e + "_motion" };
-    const own = (i) => (this.h.entities[i] || {}).platform === "room_glow"; this.sids = Object.keys(this.h.entities || {}).filter((i) => i.startsWith("light.") && own(i) && st[i]).concat((this.U.strip.extra || []).filter((i) => st[i] && !own(i) && i !== c.light)); this.own = {}; this.sids.forEach((i) => { this.own[i] = own(i); }); if (this.pick && !this.sids.includes(this.pick)) this.pick = ""; this.watch = [c.light, ...this.sids, c.weather, c.speaker, c.tv_state, this.ent.tvp, "sun.sun", this.ent.timer, this.ent.alarm, this.ent.motion, this.cl, c.air_on, c.air_off, ...this.stops.map((s) => s.id), ...this.U.custom.map((x) => x.entity)].filter(Boolean); this.keys();
+    const own = (i) => (this.h.entities[i] || {}).platform === "room_glow"; this.sids = Object.keys(this.h.entities || {}).filter((i) => i.startsWith("light.") && own(i) && st[i]).concat((this.U.strip.extra || []).filter((i) => st[i] && !own(i) && i !== c.light)); this.own = {}; this.sids.forEach((i) => { this.own[i] = own(i); }); if (this.pick && !this.sids.includes(this.pick)) this.pick = ""; const psn = Object.keys(this.h.entities || {}).filter((i) => this.h.entities[i].platform === "playstation_network" && st[i]); this.ps = { n: psn.find((i) => /^sensor\..*now_playing/.test(i)), i: psn.find((i) => /^image\..*now_playing/.test(i)) };
+    this.watch = [c.light, ...this.sids, this.ps.n, this.ps.i, c.weather, c.speaker, c.tv_state, this.ent.tvp, "sun.sun", this.ent.timer, this.ent.alarm, this.ent.motion, this.cl, c.air_on, c.air_off, ...this.stops.map((s) => s.id), ...this.U.custom.map((x) => x.entity)].filter(Boolean); this.keys();
   }
   sync(force) {
     const st = this.h.states; if (force || !this.watch || Object.keys(st).length !== this.n) { this.scan(); force = true; }
@@ -204,6 +206,7 @@ class RoomGlow extends HTMLElement {
     if (this.ov.ac && this.ov.ac.until > now) Object.assign(S.ac, this.ov.ac, { known: true });
     const tm = this.ent.timer && st[this.ent.timer]; S.ac.ends = tm && tm.state === "active" ? Date.parse(a(tm).finishes_at) || 0 : 0;
     const t = st[c.tv_state], tp = st[this.ent.tvp]; S.tv = { on: !!t && t.state === "on", dead: dead(t), app: a(t).current_activity || a(tp).app_id || "" }; if (this.ov.tv && this.ov.tv.until > now) S.tv.on = this.ov.tv.on;
+    const P = this.ps || {}, gn = st[P.n], gi = st[P.i], lit = gn && !dead(gn) && gn.state; S.game = lit ? { name: gn.state.replace(/[\u00ae\u2122]/g, "").trim(), art: (!dead(gi) && a(gi).entity_picture) || "", key: gn.state + "|" + ((gi && gi.state) || "") } : null;
     S.strips = (this.sids || []).map((i) => this.readStrip(i)); const live = S.strips.filter((x) => !x.dead), lead = this.pick ? S.strips.find((x) => x.id === this.pick) : live.find((x) => x.on) || live[0] || S.strips[0]; S.strip = lead ? Object.assign({}, lead) : null; this.sid = lead ? lead.id : null;
     if (this.ov.strip && S.strip && this.ov.strip.until > now) Object.assign(S.strip, this.ov.strip); this.sids && this.sids.forEach((i) => this.own[i] && this.feedStrip(st[i]));
     const w = st[c.weather], wa = a(w); S.sky = { kind: w ? w.state : "", t: wa.temperature, hum: wa.humidity, wind: wa.wind_speed }; const sn = st["sun.sun"], sa = a(sn); S.sun = { el: sa.elevation == null ? (new Date().getHours() > 7 && new Date().getHours() < 18 ? 30 : -20) : sa.elevation, rise: Date.parse(sa.next_rising) || 0, set: Date.parse(sa.next_setting) || 0 };
@@ -360,7 +363,12 @@ paintModes2(s) {
   acTimer(min) { const t = this.ent.timer; if (!t) return; if (!min) { this.act("timer", "cancel", {}, t); this.S.ac.ends = 0; } else { this.act("timer", "start", { duration: `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}:00` }, t); this.S.ac.ends = Date.now() + min * 6e4; } this.paintTimer(); }
 
   /* ---------- tv ---------- */
-  paintTv() { const t = this.S.tv; if (!t) return; cls(this.q(".tvt"), "on", t.on); const n = APPS[t.app] || (t.app ? t.app.split(".").pop().replace(/^./, (x) => x.toUpperCase()) : "On"); this.qa(".tva").forEach((e) => txt(e, t.on ? n : t.dead ? "Off or asleep" : "Off")); this.live.to.tA = t.on ? (this.view === "tvv" ? 0.8 : this.view === "home" ? 0.34 : 0.05) : 0; }
+  paintTv() { const t = this.S.tv; if (!t) return; cls(this.q(".tvt"), "on", t.on); const n = APPS[t.app] || (t.app ? t.app.split(".").pop().replace(/^./, (x) => x.toUpperCase()) : "On"); const G = this.S.game; this.qa(".tva").forEach((e) => txt(e, G && e.closest(".tvt") ? G.name : G && this.layout === "phone" ? "PS5, " + G.name : t.on ? n : t.dead ? "Off or asleep" : "Off")); this.paintGame(G); this.live.to.tA = t.on ? (this.view === "tvv" ? 0.8 : this.view === "home" ? 0.34 : 0.05) : 0; }
+  // The PS5 game takes over the TV card while it runs, with its own cover art.
+  paintGame(G) {
+    const T = this.q(".tvt"); cls(T, "game", !!G); cls(this.q(".gm"), "show", !!G); txt(this.q(".tvn"), G ? "PS5" : "TV"); if (!G) { this.gk = ""; return; } txt(this.q(".gmn"), G.name);
+    if (this.gk === G.key) return; this.gk = G.key; this.qa(".gcov img,.gm img").forEach((e) => { e.onload = () => e.classList.add("ok"); e.onerror = () => e.classList.remove("ok"); e.classList.remove("ok"); if (G.art) e.src = G.art; else e.removeAttribute("src"); });
+  }
   key(k) { const t = this.S.tv; if (!t.on && k !== "POWER") return this.say("The TV is off. Use its power button first"); return this.act("remote", "send_command", { command: k }, this.c.tv_state); }
   tvPower() { const on = this.S.tv.on; this.ov.tv = { on: !on, until: Date.now() + 9000 }; this.S.tv.on = !on; this.paintTv(); if (on) this.act("remote", "turn_off", {}, this.c.tv_state); else if (this.c.tv) this.act("scene", "turn_on", {}, this.c.tv); else this.act("remote", "turn_on", {}, this.c.tv_state); setTimeout(() => { this.derive(); this.paintTv(); }, 9200); }
 
