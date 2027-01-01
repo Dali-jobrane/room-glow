@@ -40,7 +40,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    static final String PANEL = "2.3.0"; // version of assets/panel.js
+    static final String PANEL = "2.4.0"; // version of assets/panel.js
     private final Handler h = new Handler();
     private Prefs prefs;
     private WebView web;
@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private void open() {
         h.removeCallbacks(retry);
         String base = WebSettings.getDefaultUserAgent(this);
-        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.1" + (prefs.lite() ? " lite" : ""));
+        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.2" + (prefs.lite() ? " lite" : ""));
         loaded = prefs.url() + prefs.lite();
         failed = false;
         say("\u062c\u0627\u0631\u064d \u0641\u062a\u062d \u0627\u0644\u0644\u0648\u062d\u0629");
@@ -146,7 +146,11 @@ public final class MainActivity extends Activity {
     /** Called from the page. These run on another thread. */
     private final class Bridge {
         @JavascriptInterface public void night(final boolean on) { runOnUiThread(new Runnable() { @Override public void run() { sleeping = on; light(true); } }); }
-        @JavascriptInterface public int version() { return 2; }
+        @JavascriptInterface public int version() { return 3; }
+        /** How the light strip should look now: {"on":true,"rgb":[255,0,0],"level":60,"fx":""}. */
+        @JavascriptInterface public void strip(final String json) { runOnUiThread(new Runnable() { @Override public void run() { paintStrip(json); } }); }
+        /** Opens the page where a strip is linked. */
+        @JavascriptInterface public void pairStrip() { runOnUiThread(new Runnable() { @Override public void run() { startActivity(new Intent(MainActivity.this, SettingsActivity.class).putExtra("pair", true)); } }); }
         /** Settings from the dashboard in Home Assistant. */
         @JavascriptInterface public void config(final String json) { runOnUiThread(new Runnable() { @Override public void run() { settings(json); } }); }
         /** Android itself asks the person and accepts only a file signed with the same key. */
@@ -188,6 +192,15 @@ public final class MainActivity extends Activity {
         try { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; int k; while ((k = in.read(b)) > 0) o.write(b, 0, k); return o.toString("UTF-8"); }
         finally { in.close(); }
     }
+
+    private void paintStrip(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            org.json.JSONArray c = o.getJSONArray("rgb");
+            Strip.get(this).show(new StripCode.Look(o.getBoolean("on"), c.getInt(0), c.getInt(1), c.getInt(2), o.getInt("level"), o.optString("fx")));
+        } catch (JSONException e) { /* a newer panel; ignore what this app cannot read */ }
+    }
+    private void tellStrip() { web.evaluateJavascript("window.rgStrip&&window.rgStrip('" + Strip.get(this).link() + "')", null); }
 
     private void settings(String json) {
         try {
@@ -233,6 +246,7 @@ public final class MainActivity extends Activity {
         int t = i == null ? 0 : i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
         int full = i == null ? 0 : i.getIntExtra(BatteryManager.EXTRA_SCALE, 100), now = i == null ? -1 : i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         if (now >= 0 && full > 0) web.evaluateJavascript("window.rgBattery&&window.rgBattery(" + now * 100 / full + "," + (i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) + ")", null);
+        tellStrip();
         if (t >= 450 && hotAt == 0) { hotAt = 1; Toast.makeText(this, "\u0627\u0644\u0628\u0637\u0627\u0631\u064a\u0629 \u0633\u0627\u062e\u0646\u0629. \u062e\u0641\u0651\u0636\u062a \u0627\u0644\u0625\u0636\u0627\u0621\u0629\u060c \u0648\u0627\u0644\u0623\u0641\u0636\u0644 \u0641\u0635\u0644 \u0627\u0644\u0634\u0627\u062d\u0646", Toast.LENGTH_LONG).show(); }
         if (t > 0 && t < 420) hotAt = 0;
     }
@@ -255,8 +269,10 @@ public final class MainActivity extends Activity {
         super.onResume(); full(); web.onResume();
         if (!loaded.equals(prefs.url() + prefs.lite())) open();
         touched = SystemClock.elapsedRealtime(); target = -1; h.removeCallbacks(tick); h.post(tick);
+        Strip.get(this).listen(new Strip.Listener() { @Override public void link(String s) { tellStrip(); } });
+        Strip.get(this).hello();
     }
-    @Override protected void onPause() { h.removeCallbacks(tick); web.onPause(); super.onPause(); }
+    @Override protected void onPause() { Strip.get(this).listen(null); h.removeCallbacks(tick); web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.rgBack?window.rgBack():0", new ValueCallback<String>() {

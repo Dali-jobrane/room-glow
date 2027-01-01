@@ -1,6 +1,26 @@
 {
   "config": {
-    "step": { "user": { "title": "Room Glow", "description": "Add the air conditioner remotes from your Tuya infrared hub?" } },
-    "abort": { "no_tuya": "Set up the Tuya integration first.", "already_configured": "Already set up." }
+    "step": {
+      "user": {
+        "title": "Room Glow",
+        "description": "Add the air conditioner remotes from your Tuya infrared hub?"
+      }
+    },
+    "abort": {
+      "no_tuya": "Set up the Tuya integration first.",
+      "already_configured": "Already set up."
+    }
+  },
+  "services": {
+    "strip_report": {
+      "name": "Report the light strip",
+      "description": "Used by the Room Glow tablet app to say whether it can reach the Bluetooth light strip.",
+      "fields": {
+        "status": {
+          "name": "Status",
+          "description": "ok, lost or none."
+        }
+      }
+    }
   }
 }

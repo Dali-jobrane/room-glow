@@ -1,0 +1,7 @@
+strip_report:
+  fields:
+    status:
+      required: true
+      selector:
+        select:
+          options: ["ok", "lost", "none"]

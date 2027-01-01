@@ -16,6 +16,8 @@ final class Prefs {
     int dark() { return p.getInt("dark", 4); }
     int start() { return p.getInt("start", 22 * 60); }
     int end() { return p.getInt("end", 7 * 60); }
+    String strip() { return p.getString("strip", ""); }
+    String stripName() { return p.getString("stripName", ""); }
     boolean auto() { return p.getBoolean("auto", true); }
     boolean lite() { return p.getBoolean("lite", true); }
     boolean boot() { return p.getBoolean("boot", true); }

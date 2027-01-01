@@ -6,7 +6,9 @@ import { Room, Liquid, skyColors } from "./room.js";
 import { KEY, BAT, merge, check, install, ensureDash, ensureBattery, app } from "./settings.js";
 import "./studio.js";
 
-const VERSION = "2.3.0";
+const VERSION = "2.4.0";
+// The Bluetooth strip: name, color, what the button shows
+const STRIP = [["Red", [255, 0, 0]], ["Orange", [255, 70, 0]], ["Yellow", [255, 170, 0]], ["Green", [0, 255, 0]], ["Cyan", [0, 255, 200]], ["Blue", [0, 0, 255]], ["Purple", [130, 0, 255]], ["Pink", [255, 0, 110]], ["Warm", [255, 120, 30]], ["White", [255, 255, 255]]];
 // name, LCD label, icon, colour of the moving air
 const ACM = { cool: ["Cool", "COOL", "flake", [120, 196, 255]], heat: ["Heat", "HEAT", "sun", [255, 158, 92]], dry: ["Dry", "DRY", "drop", [126, 224, 208]], fan_only: ["Fan", "FAN", "fanb", [214, 226, 236]], auto: ["Auto", "AUTO", "auto", [176, 190, 255]] };
 const ACF = { auto: "Auto", low: "Low", medium: "Medium", high: "High" };
@@ -34,7 +36,7 @@ const HTML = `<div class="room"><div class="sky"><canvas class="gl"></canvas><ca
    <div class="mbody"><div class="mt" dir="auto"></div><div class="ma" dir="auto"></div><div class="prog"><i></i></div><div class="mc"><button class="rd trk" data-m="media_previous_track" aria-label="Previous song">${I("prev")}</button><button class="rd pp trk" aria-label="Play or pause">${I("play")}</button><button class="rd trk" data-m="media_next_track" aria-label="Next song">${I("next")}</button><button class="go">${I("play")}<span><u>Play </u>Spotify</span></button></div></div></div>
   <div class="t air" data-go="climate">${unit("mini")}<div class="st s"></div><div class="acr"><button class="pw acp" aria-label="Air conditioner power">${I("power")}</button><button class="rd" data-step="-1" aria-label="Cooler">${I("minus")}</button><div class="tmp"></div><button class="rd" data-step="1" aria-label="Warmer">${I("plus")}</button></div></div>
   <div class="t tvt" data-go="tvv"><div class="scr"></div><div class="tx"><h3>TV</h3><div class="s tva"></div></div><button class="rd tvp" aria-label="TV power">${I("power")}</button></div>
-  <button class="t rgb"><span class="rw"><span class="h3">RGB light</span><span class="s">On / off</span></span><span class="led"><i></i></span></button>
+  <div class="t rgb" role="button" tabindex="0" aria-label="RGB light"><div class="rw"><span class="h3">RGB light</span><span class="s">On / off</span></div><div class="ledw"><div class="led"><i></i></div><button class="rd rgo" aria-label="RGB light colors">${I("palette")}</button></div></div>
   <div class="t sm cmp"><div class="tx"><h3></h3><div class="s">Alexa</div></div><button class="rd" data-pc="on" aria-label="Turn the computer on">${I("power")}</button><button class="rd off" data-pc="off" aria-label="Shut the computer down">${I("moon")}</button></div></div></section>
 
 <section class="v player">${back}<div class="deck up"><div class="vinyl"><div class="lab"><img alt=""></div><div class="sheen"></div></div><div class="sleeve">${I("play")}<img alt=""><img alt=""></div></div>
@@ -51,6 +53,13 @@ const HTML = `<div class="room"><div class="sky"><canvas class="gl"></canvas><ca
 <section class="v lampv">${back}<div class="disc up"><div class="orb"></div></div>${tank("up")}</div>
  <div class="lr"><div class="up" style="--i:2"><div class="h3">White</div><div class="sl tint kel" role="slider" tabindex="0" aria-label="White temperature"><i></i></div></div><div class="pre up" style="--i:3">${PRESETS.map((p, i) => `<button data-pre="${i}"><i style="--o1:${p[2]};--o2:${p[3]}"></i>${p[0]}</button>`).join("")}</div>
  <div class="up fxs" style="--i:4"><div class="h3">Moving light</div><div class="chips"></div></div><button class="tg sync up" role="switch" style="--i:5;margin-top:16px"><span class="sw"></span>Follow the album cover</button></div></section>
+
+<section class="v stripv">${back}<div class="sv"><div class="shd up"><div><div class="h3">RGB light</div><div class="s sst"></div></div><button class="pw spw" aria-label="RGB light power">${I("power")}</button></div>
+  <div class="led big up" style="--i:1"><i></i></div>
+  <div class="up" style="--i:2"><div class="h3">Color</div><div class="sl hue" role="slider" tabindex="0" aria-label="RGB light color"><i></i></div></div>
+  <div class="up" style="--i:3"><div class="h3">Brightness</div><div class="sl sbr" role="slider" tabindex="0" aria-label="RGB light brightness"><i></i></div></div>
+  <div class="pre five up" style="--i:4">${STRIP.map((p, i) => `<button data-sc="${i}"><i style="--o1:rgb(${p[1]});--o2:rgb(${p[1].map((x) => Math.round(x * 0.62))})"></i>${p[0]}</button>`).join("")}</div>
+  <div class="up" style="--i:5"><div class="h3">Moving light</div><div class="chips">${["Fade", "Soft", "Jump"].map((x) => `<button class="chip" data-sf="${x}">${x}</button>`).join("")}</div></div></div></section>
 
 <section class="v tvv">${back}<div class="pad up"><span class="ar U">${I("up")}</span><span class="ar D">${I("down")}</span><span class="ar L">${I("left")}</span><span class="ar R">${I("right")}</span><div class="ok">OK</div><div class="fing"></div><p>Swipe to move, tap the middle to choose</p></div>
  <div class="tr"><div class="hd up"><div><div class="h3">TV</div><div class="s tva"></div></div><button class="pw tvp" aria-label="TV power">${I("power")}</button></div>
@@ -168,7 +177,7 @@ class RoomGlow extends HTMLElement {
     this.extra = ids.map((i) => /^scene\.(?:[a-z0-9_]*_)?air_(?!on$|off$)([a-z][a-z0-9_]*)$/.exec(i)).filter(Boolean).map((m) => ({ id: m[0], n: m[1].replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase()) })).slice(0, 1);
     const tp = c.tv_player || (c.tv_state || "").replace(/^remote\./, "media_player."), e = (c.speaker || "").replace("media_player.", "");
     this.ent = { tvp: st[tp] ? tp : null, timer: st[c.air_timer] ? c.air_timer : st["timer.ac_off_timer"] ? "timer.ac_off_timer" : null, alarm: "sensor." + e + "_next_alarm", motion: "binary_sensor." + e + "_motion" };
-    this.watch = [c.light, c.weather, c.speaker, c.tv_state, this.ent.tvp, "sun.sun", this.ent.timer, this.ent.alarm, this.ent.motion, this.cl, c.air_on, c.air_off, ...this.stops.map((s) => s.id), ...this.U.custom.map((x) => x.entity)].filter(Boolean); this.keys();
+    this.sid = Object.keys(this.h.entities || {}).find((i) => i.startsWith("light.") && this.h.entities[i].platform === "room_glow" && st[i]) || null; this.watch = [c.light, this.sid, c.weather, c.speaker, c.tv_state, this.ent.tvp, "sun.sun", this.ent.timer, this.ent.alarm, this.ent.motion, this.cl, c.air_on, c.air_off, ...this.stops.map((s) => s.id), ...this.U.custom.map((x) => x.entity)].filter(Boolean); this.keys();
   }
   sync(force) {
     const st = this.h.states; if (force || !this.watch || Object.keys(st).length !== this.n) { this.scan(); force = true; }
@@ -187,10 +196,36 @@ class RoomGlow extends HTMLElement {
     if (this.ov.ac && this.ov.ac.until > now) Object.assign(S.ac, this.ov.ac, { known: true });
     const tm = this.ent.timer && st[this.ent.timer]; S.ac.ends = tm && tm.state === "active" ? Date.parse(a(tm).finishes_at) || 0 : 0;
     const t = st[c.tv_state], tp = st[this.ent.tvp]; S.tv = { on: !!t && t.state === "on", dead: dead(t), app: a(t).current_activity || a(tp).app_id || "" }; if (this.ov.tv && this.ov.tv.until > now) S.tv.on = this.ov.tv.on;
+    const r = this.sid && st[this.sid], ra = a(r); S.strip = this.sid ? { on: !dead(r) && r.state === "on", dead: dead(r), rgb: ra.rgb_color || ra.last_rgb || this.srgb || [255, 120, 60], b: ra.brightness ? Math.max(1, Math.round(ra.brightness / 2.55)) : this.sbr || 100, fx: ra.effect || "" } : null; if (S.strip && ra.rgb_color) { this.srgb = S.strip.rgb; this.sbr = S.strip.b; } if (this.ov.strip && S.strip && this.ov.strip.until > now) Object.assign(S.strip, this.ov.strip); this.feedStrip(r);
     const w = st[c.weather], wa = a(w); S.sky = { kind: w ? w.state : "", t: wa.temperature, hum: wa.humidity, wind: wa.wind_speed }; const sn = st["sun.sun"], sa = a(sn); S.sun = { el: sa.elevation == null ? (new Date().getHours() > 7 && new Date().getHours() < 18 ? 30 : -20) : sa.elevation, rise: Date.parse(sa.next_rising) || 0, set: Date.parse(sa.next_setting) || 0 };
     const al = st[this.ent.alarm]; S.alarm = al ? Date.parse(al.state) || 0 : 0; const mo = st[this.ent.motion]; if (mo && mo.state === "on" && this.mo === "off" && this.resting && !this.nightMode) this.wake(); this.mo = mo && mo.state;
   }
-  paint() { this.paintLamp(); this.paintMusic(); this.paintAir(); this.paintTv(); this.paintSky(); this.paintCustom(); this.aim(); }
+  paint() { this.paintLamp(); this.paintMusic(); this.paintAir(); this.paintTv(); this.paintSky(); this.paintCustom(); this.paintStrip(); this.aim(); }
+
+  /* ---------- light strip over Bluetooth ---------- */
+  // The tablet app talks to the strip. Every other screen only changes the light in Home Assistant.
+  feedStrip(s) {
+    if (this.preview || !s || !app() || !app().strip) return; const a = s.attributes, q = a.strip_seq; if (q == null) return; if (this.sq0 == null) { this.sq0 = q; return; } if (q <= this.sq0) return; this.sq0 = q;
+    const c = a.rgb_color || a.last_rgb || this.srgb || [255, 120, 60]; // a restart of Home Assistant resets the number to 0, which is no new command
+    try { app().strip(JSON.stringify({ on: s.state === "on", rgb: c, level: Math.max(1, Math.round((a.brightness || 255) / 2.55)), fx: a.effect || "" })); } catch (e) { /* older app */ }
+  }
+  // The app says whether it reaches the strip; Home Assistant hears it on a change and every 5 minutes.
+  stripLink(k) {
+    this.slk = k; cls(this.room, "slk", k === "none"); const h = this.h, now = Date.now(); if (!h || k === "wait" || (k === "none" && !this.sid) || (h.services && !(h.services.room_glow && h.services.room_glow.strip_report))) return; const gone = k === "ok" && (!this.sid || !h.states[this.sid] || h.states[this.sid].state === "unavailable");
+    if (now - (this.slt || 0) < (this.sls !== k ? 0 : gone ? 15000 : 3e5)) return; this.sls = k; this.slt = now; Promise.resolve(h.callService("room_glow", "strip_report", { status: k }, undefined, false)).catch(() => { this.sls = null; });
+  }
+  paintStrip() {
+    const s = this.S.strip, live = !!s && !s.dead; cls(this.room, "st", live); cls(this.room, "ston", live && s.on); if (!live) { txt(this.q(".rgb .s"), "On / off"); txt(this.q(".sst"), "The tablet can't reach the strip right now"); if (this.view === "stripv") txt(this.q(".sst"), "The tablet can't reach the strip right now"); return; }
+    const c = this.dragH ? this.hueC : s.rgb, t = !s.on ? "Off" : s.fx ? `${s.fx}, ${s.b}%` : `On, ${s.b}%`; txt(this.q(".rgb .s"), t); txt(this.q(".sst"), t); this.style.setProperty("--strip", rgba(c)); cls(this.room, "stfx", s.on && !!s.fx); cls(this.q(".spw"), "on", s.on);
+    if (!this.dragH) { const x = Math.max(...c), n = Math.min(...c), d = x - n, h = d ? 60 * (x === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : x === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4) : 0; this.hueP = h / 360; this.q(".hue").style.setProperty("--p", this.hueP); } if (!this.dragB) this.q(".sbr").style.setProperty("--p", s.b / 100);
+    this.qa("[data-sf]").forEach((e) => cls(e, "on", s.on && e.dataset.sf === s.fx)); this.qa("[data-sc]").forEach((e) => cls(e, "on", s.on && !s.fx && STRIP[+e.dataset.sc][1].join() === c.join()));
+  }
+  // final: send now. Otherwise at most four times a second while a finger moves.
+  strip(on, data, show, final) {
+    if (!this.S.strip || this.S.strip.dead) return this.say("The tablet can't reach the strip right now"); this.ov.strip = Object.assign({}, this.ov.strip && this.ov.strip.until > Date.now() ? this.ov.strip : {}, { on }, show, { until: Date.now() + 2500 }); Object.assign(this.S.strip, this.ov.strip); this.paintStrip(); clearTimeout(this.sct);
+    const send = () => { this.scs = Date.now(); this.act("light", on ? "turn_on" : "turn_off", data, this.sid).then((ok) => { if (!ok) { this.ov.strip = null; this.derive(); this.paintStrip(); } }); }, w = 250 - (Date.now() - (this.scs || 0)); final || w <= 0 ? send() : (this.sct = setTimeout(send, w));
+  }
+  rgbTap(b) { b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); const s = this.S.strip; if (s && !s.dead) return this.strip(!s.on, {}, {}, true); return this.c.rgb ? this.act("scene", "turn_on", {}, this.c.rgb) : this.say("Add the RGB scene to the panel first"); }
 
   /* ---------- lamp ---------- */
   paintLamp() {
@@ -312,7 +347,7 @@ class RoomGlow extends HTMLElement {
 
   /* ---------- moving between screens ---------- */
   go(name, from) {
-    if (name === this.view) return; this.quiet = performance.now() + 620; const pv = this.view, hero = { player: ".sleeve", climate: ".unit.big", lampv: ".lampv .tank", tvv: ".pad" }, src = { player: ".music", climate: ".unit.mini", lampv: ".home .tank", tvv: ".tvt" }, k = name === "home" ? pv : name, A = this.q(name === "home" ? hero[k] : src[k]), ra = A && A.getBoundingClientRect(); if (this.layout === "phone" && name !== "home") this.sy = scrollY;
+    if (name === this.view) return; this.quiet = performance.now() + 620; const pv = this.view, hero = { stripv: ".led.big", player: ".sleeve", climate: ".unit.big", lampv: ".lampv .tank", tvv: ".pad" }, src = { stripv: ".rgb .led", player: ".music", climate: ".unit.mini", lampv: ".home .tank", tvv: ".tvt" }, k = name === "home" ? pv : name, A = this.q(name === "home" ? hero[k] : src[k]), ra = A && A.getBoundingClientRect(); if (this.layout === "phone" && name !== "home") this.sy = scrollY;
     this.view = name; this.qa(".v").forEach((v) => cls(v, "on", v.classList.contains(name))); if (this.layout === "phone") { this.size(); scrollTo(0, name === "home" ? this.sy || 0 : 0); } const B = this.q(name === "home" ? src[k] : hero[k]);
     if (B && ra && B.animate && this.live.level) { const rb = B.getBoundingClientRect(), s = this.scale, z = Math.max(ra.width / rb.width, 0.12), dx = (ra.left + ra.width / 2 - rb.left - rb.width / 2) / s, dy = (ra.top + ra.height / 2 - rb.top - rb.height / 2) / s, base = getComputedStyle(B).transform; if (rb.width) B.animate([{ transform: `translate(${dx}px,${dy}px) scale(${z})`, opacity: 0.35 }, { transform: base === "none" ? "none" : base, opacity: 1 }], { duration: 560, easing: EASE }); }
     this.paintTv(); this.aim(true); setTimeout(() => this.aim(true), 620);
@@ -334,7 +369,7 @@ class RoomGlow extends HTMLElement {
     const rm = this.q(".rm"), k = m.playing && !this.nightMode ? m.title + this.artU : ""; if (rm.dataset.k !== k) { rm.dataset.k = k; rm.innerHTML = ""; if (k) { if (this.artU) { const i = new Image(); i.alt = ""; i.src = this.artU; rm.appendChild(i); } const t = document.createElement("div"); t.dir = "auto"; t.textContent = m.title; const a = document.createElement("span"); a.textContent = m.artist; t.appendChild(a); rm.appendChild(t); } }
     this.q(".rs").style.display = m.playing ? "" : "none"; this.q(".nc .slp").style.display = m.playing ? "" : "none"; txt(this.q(".wk b"), `${pad2(Math.floor(this.wakeAt / 60))}:${pad2(this.wakeAt % 60)}`);
   }
-  goodNight() { if (this.S.ac && this.S.ac.ends) this.acTimer(0); if (this.c.night) { this.act("script", "turn_on", {}, this.c.night); if (this.cl && this.S.ac.on) this.act("climate", "turn_off", {}, this.cl); } else { this.act("light", "turn_off", {}, this.c.light); this.c.air_off && this.act("scene", "turn_on", {}, this.c.air_off); } if (this.S.ac) this.acPut({ on: false }); this.lv = 0; this.holdL = Date.now() + 3000; this.paintLamp(); this.go("home"); this.rest(true); }
+  goodNight() { if (this.S.strip && this.S.strip.on) this.strip(false, {}, {}, true); if (this.S.ac && this.S.ac.ends) this.acTimer(0); if (this.c.night) { this.act("script", "turn_on", {}, this.c.night); if (this.cl && this.S.ac.on) this.act("climate", "turn_off", {}, this.cl); } else { this.act("light", "turn_off", {}, this.c.light); this.c.air_off && this.act("scene", "turn_on", {}, this.c.air_off); } if (this.S.ac) this.acPut({ on: false }); this.lv = 0; this.holdL = Date.now() + 3000; this.paintLamp(); this.go("home"); this.rest(true); }
   setAlarm() { const h = Math.floor(this.wakeAt / 60), m = this.wakeAt % 60, t = `${h % 12 || 12}:${pad2(m)} ${h < 12 ? "am" : "pm"}`; store.set("alarm", this.wakeAt); this.voice(`set an alarm for ${t}`, `Asked Echo for a ${pad2(h)}:${pad2(m)} alarm`); }
   mood(k, el) {
     el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit"); const b = el.getBoundingClientRect(), o = this.skyBox(); this.live.touch((b.left + 30 - o.left) / this.W, (b.top + b.height / 2 - o.top) / this.SH, 1.4); const lamp = (d, v, rgb) => { this.lv = v; this.holdL = this.holdC = Date.now() + 1800; this.rgbC = rgb; this.paintLamp(); this.light(d); }, m = this.S.music;
@@ -362,6 +397,7 @@ class RoomGlow extends HTMLElement {
   wire() {
     const R = this.room, frac = (e) => { const b = this.skyBox(); return [(e.clientX - b.left) / this.W, (e.clientY - b.top) / this.SH]; };
     ["pointerup", "pointercancel"].forEach((k) => addEventListener(k, () => { this.touching = false; }, true));
+    if (!this.preview) window.rgStrip = (k) => this.stripLink(k);
     if (!this.preview) window.rgBattery = (v, c) => this.battery(v, c);
     if (!this.preview) window.rgBack = () => { if (location.pathname.startsWith("/panel-settings")) { NAV("/home-tablet/home"); return 1; } if (this.resting) { this.wake(); return 1; } if (this.view !== "home") { this.go("home"); return 1; } return 0; };
     R.addEventListener("pointerdown", (e) => { this.lastTouch = Date.now(); this.touching = true; const f = frac(e); this.pp = f; this.live.touch(f[0], f[1], e.target.closest(".t,button,.disc,.pad,input") ? 0.45 : 1); }, true);
@@ -374,14 +410,15 @@ class RoomGlow extends HTMLElement {
         if (b.classList.contains("pp")) { const m = this.S.music; return m && m.has ? this.media(m.playing ? "media_pause" : "media_play") : this.spotify(); } if (d.m) return this.media(d.m); if (b.classList.contains("mu")) return this.media("volume_mute", { is_volume_muted: !this.S.music.muted });
         if (d.say) return this.askFor(d.say, b.textContent.replace(/^More /, "")); if (b.classList.contains("sync")) return this.setFollow(!this.follow); if (b.classList.contains("slp")) return this.voice("set a sleep timer for 30 minutes", "Music will stop in 30 minutes");
         if (b.classList.contains("bp")) { this.beeps = !this.beeps; store.set("beep", this.beeps ? "1" : "0"); this.audio(); this.beep(true); return this.paintBeep(); }
+        if (b.classList.contains("rgo")) return this.S.strip && !this.S.strip.dead ? this.go("stripv") : app() && app().pairStrip ? app().pairStrip() : null; if (b.classList.contains("spw")) return this.strip(!(this.S.strip && this.S.strip.on), {}, {}, true); if (d.sc) { const c = STRIP[+d.sc][1]; return this.strip(true, { rgb_color: c }, { rgb: c, fx: "" }, true); } if (d.sf) { const off = b.classList.contains("on"); return this.strip(true, { effect: off ? "off" : d.sf }, { fx: off ? "" : d.sf }, true); }
         if (b.classList.contains("acp")) return this.acPower(b); if (d.step) return this.acStep(+d.step, b); if (d.q) { if (d.q[0] === "x") { this.fire(b); return this.act("scene", "turn_on", {}, d.q.slice(1)); } if (d.q === "am" || d.q === "af") { if (this.S.ac.dead) return this.say("The infrared hub is offline. Check its power and Wi-Fi"); const L = Object.keys(d.q === "am" ? ACM : ACF), c = d.q === "am" ? this.S.ac.mode : this.S.ac.fan, n = L[(L.indexOf(c) + 1) % L.length]; return d.q === "am" ? this.acMode(this.S.ac.on ? n : c, b) : this.acFan(n, b); } if (d.q === "tm") { if (!this.S.ac.on && !this.S.ac.ends) return this.say("Turn the air conditioner on first"); const L = [30, 60, 120, 240, 0], left = this.S.ac.ends ? (this.S.ac.ends - Date.now()) / 6e4 : -1, n = left < 0 ? 0 : L.findIndex((x) => x > left + 1); this.fire(b); return this.acTimer(L[n < 0 ? 4 : n]); } return this.acTemp(+d.q.slice(1), b); } if (d.tm) return this.acTimer(+d.tm); if (d.am || d.af) return this.S.ac.dead ? this.say("The infrared hub is offline. Check its power and Wi-Fi") : d.am ? this.acMode(d.am, b) : this.acFan(d.af, b);
         if (b.classList.contains("tvp")) return this.tvPower(); if (d.app) return this.S.tv.on ? this.act("remote", "turn_on", { activity: LAUNCH[+d.app][1] }, this.c.tv_state).then((ok) => ok && this.say(`Opening ${LAUNCH[+d.app][0]}`)) : this.say("The TV is off. Use its power button first"); if (d.k && d.r == null) return this.key(d.k);
-        if (b.classList.contains("rgb")) { b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); return this.c.rgb ? this.act("scene", "turn_on", {}, this.c.rgb) : this.say("Add the RGB scene to the panel first"); } if (b.classList.contains("more")) return this.go("lampv");
+        if (b.classList.contains("more")) return this.go("lampv");
         if (d.pre) { const p = PRESETS[+d.pre][1]; this.lv = p.b; this.holdL = Date.now() + 1800; this.qa("[data-pre]").forEach((x) => cls(x, "on", x === b)); return this.tint(p.k ? { color_temp_kelvin: p.k, brightness_pct: p.b } : { hs_color: p.hs, brightness_pct: p.b }, p.k ? k2rgb(p.k) : hs2rgb(p.hs[0], p.hs[1]), true); } if (d.fx) return this.light({ effect: b.classList.contains("on") ? "Off" : d.fx });
         if (d.mood) return this.mood(d.mood, b); if (d.pc) return this.pcSay(d.pc); if (d.cu) return this.custom(d.cu, b); if (b.classList.contains("gear")) return NAV("/panel-settings/main"); if (b.classList.contains("upd")) { txt(b.querySelector("b"), "Installing"); return install(this.h, this.up).then(() => cls(b, "on", false)).catch(() => { this.offer(this.up); this.say("The update did not finish. Try again later"); }); } if (b.classList.contains("fs")) return this.kiosk(!this.kio);
         if (d.al) { this.wakeAt = (this.wakeAt + +d.al + 1440) % 1440; return this.paintRest(); } if (b.classList.contains("set")) return this.setAlarm(); if (b.classList.contains("rs")) return this.media("media_stop"); if (b.classList.contains("wake")) return this.wake(); return;
       }
-      const g = e.target.closest("[data-go]"); if (g && !(this.noClick > Date.now())) this.go(g.dataset.go);
+      const rb = e.target.closest(".rgb"); if (rb) return this.rgbTap(rb); const g = e.target.closest("[data-go]"); if (g && !(this.noClick > Date.now())) this.go(g.dataset.go);
     });
     const rest = this.q(".rest"); rest.addEventListener("click", (e) => { if (e.target.closest("button")) return; e.stopPropagation(); if (!this.nightMode) return this.wake(); if (rest.classList.contains("ctl")) return this.wake(); rest.classList.add("ctl"); clearTimeout(this.ctl); this.ctl = setTimeout(() => rest.classList.remove("ctl"), 9000); });
     // swipe a cover to change the song; tap the big one to pause it
@@ -400,6 +437,9 @@ class RoomGlow extends HTMLElement {
     const disc = this.q(".disc"), orb = this.q(".orb"); let dc = false; const pick = (e, fin) => { const b = disc.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - 0.5, y = (e.clientY - b.top) / b.height - 0.5, r = Math.min(0.42, Math.hypot(x, y)), a = Math.atan2(y, x), hs = [Math.round(((a * 180) / Math.PI + 360) % 360) % 360, Math.round((r / 0.42) * 100)]; orb.style.left = 50 + Math.cos(a) * r * 100 + "%"; orb.style.top = 50 + Math.sin(a) * r * 100 + "%"; disc.classList.remove("wh"); this.qa("[data-pre]").forEach((x) => cls(x, "on", false)); this.tint({ hs_color: hs }, mix3(hs2rgb(hs[0], hs[1]), [255, 255, 255], 0.05), fin); };
     disc.addEventListener("pointerdown", (e) => { dc = this.dragC = true; disc.setPointerCapture(e.pointerId); disc.classList.add("drag"); pick(e, false); }); disc.addEventListener("pointermove", (e) => dc && pick(e, false)); const du = (e) => { if (!dc) return; dc = this.dragC = false; disc.classList.remove("drag"); pick(e, true); }; disc.addEventListener("pointerup", du); disc.addEventListener("pointercancel", du);
     this.slide(this.q(".kel"), { get: () => ((this.S.lamp.k || 3000) - this.S.lamp.k0) / (this.S.lamp.k1 - this.S.lamp.k0), move: (p, fin) => { const L = this.S.lamp, k = Math.round((L.k0 + p * (L.k1 - L.k0)) / 50) * 50; this.dragK = !fin; this.q(".kel").style.setProperty("--p", p); this.qa("[data-pre]").forEach((x) => cls(x, "on", false)); this.tint({ color_temp_kelvin: k }, k2rgb(k), fin); } });
+    this.slide(this.q(".hue"), { get: () => this.hueP || 0, move: (p, fin) => { this.dragH = !fin; this.hueP = p; this.hueC = hs2rgb(Math.min(359, p * 360), 100).map(Math.round); this.q(".hue").style.setProperty("--p", p); this.strip(true, { rgb_color: this.hueC }, { rgb: this.hueC, fx: "" }, fin); } });
+    this.slide(this.q(".sbr"), { get: () => (this.S.strip ? this.S.strip.b / 100 : 1), move: (p, fin) => { this.dragB = !fin; const v = Math.max(1, Math.round(p * 100)); this.q(".sbr").style.setProperty("--p", v / 100); this.strip(true, { brightness_pct: v }, { b: v }, fin); } });
+    this.q(".rgb").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); this.rgbTap(this.q(".rgb")); } });
     this.slide(this.q(".vol"), { get: () => (this.S.music && this.S.music.vol) || 0, move: (p, fin) => { this.dragV = !fin; this.holdV = Date.now() + 2500; p = Math.round(p * 100) / 100; this.vol(p); clearTimeout(this.vt); const s = () => { this.vs = Date.now(); this.media("volume_set", { volume_level: p }); }; const w = 320 - (Date.now() - (this.vs || 0)); fin || w <= 0 ? s() : (this.vt = setTimeout(s, w)); } });
     // forecast scrubbing
     const rb = this.q(".ribbon"); let rs = false; const sc = (e) => { if (!this.hours) return; const b = rb.getBoundingClientRect(); this.scrub = Math.round(clamp((e.clientX - b.left) / b.width) * (this.hours.length - 1)); this.drawRibbon(); }; rb.addEventListener("pointerdown", (e) => { rs = true; rb.setPointerCapture(e.pointerId); sc(e); }); rb.addEventListener("pointermove", (e) => rs && sc(e)); const re = () => { rs = false; clearTimeout(this.st); this.st = setTimeout(() => { this.scrub = null; this.drawRibbon(); }, 1800); }; rb.addEventListener("pointerup", re); rb.addEventListener("pointercancel", re);
