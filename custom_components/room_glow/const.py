@@ -2,6 +2,9 @@
 
 DOMAIN = "room_glow"
 SERVICE_STRIP = "strip_report"
+FIRST_STRIP = "bluetooth_strip"
+SERVICE_REMOVE = "strip_remove"
+SIGNAL_REMOVE = "room_glow_strip_remove"
 SERVICE_SPEED = "strip_speed"
 SIGNAL_SPEED = "room_glow_strip_speed"
 SIGNAL_STRIP = "room_glow_strip_report"

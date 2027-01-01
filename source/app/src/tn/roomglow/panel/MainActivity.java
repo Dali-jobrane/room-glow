@@ -40,7 +40,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    static final String PANEL = "2.8.0"; // version of assets/panel.js
+    static final String PANEL = "2.9.0"; // version of assets/panel.js
     private final Handler h = new Handler();
     private Prefs prefs;
     private WebView web;
@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private void open() {
         h.removeCallbacks(retry);
         String base = WebSettings.getDefaultUserAgent(this);
-        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.4" + (prefs.lite() ? " lite" : ""));
+        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.5" + (prefs.lite() ? " lite" : ""));
         loaded = prefs.url() + prefs.lite();
         failed = false;
         say("\u062c\u0627\u0631\u064d \u0641\u062a\u062d \u0627\u0644\u0644\u0648\u062d\u0629");
@@ -146,14 +146,15 @@ public final class MainActivity extends Activity {
     /** Called from the page. These run on another thread. */
     private final class Bridge {
         @JavascriptInterface public void night(final boolean on) { runOnUiThread(new Runnable() { @Override public void run() { sleeping = on; light(true); } }); }
-        @JavascriptInterface public int version() { return 5; }
-        /** The linked strip and every moving mode its model knows. */
-        @JavascriptInterface public String stripInfo() {
+        @JavascriptInterface public int version() { return 6; }
+        /** A linked strip and every moving mode its model knows. */
+        @JavascriptInterface public String stripInfo(String id) {
             JSONObject o = new JSONObject();
-            try { o.put("name", prefs.stripName()); o.put("modes", prefs.strip().isEmpty() ? new org.json.JSONArray() : new org.json.JSONArray(StripCode.of(prefs.stripName()).modes().keySet())); } catch (JSONException e) { /* plain text and numbers only */ }
+            try { for (Prefs.Item i : prefs.strips()) if (i.id.equals(id)) { o.put("name", i.name); o.put("modes", new org.json.JSONArray(StripCode.of(i.name).modes().keySet())); } } catch (JSONException e) { /* plain text and numbers only */ }
             return o.toString();
         }
-        /** How the light strip should look now: {"on":true,"rgb":[255,0,0],"level":60,"fx":"","speed":50}. */
+        @JavascriptInterface public void forgetStrip(final String id) { runOnUiThread(new Runnable() { @Override public void run() { Strip s = id.isEmpty() ? null : Strip.find(MainActivity.this, id); if (s != null) s.forget(); keep(); } }); }
+        /** How the light strip should look now: {"id":"","on":true,"rgb":[255,0,0],"level":60,"fx":"","speed":50}. */
         @JavascriptInterface public void strip(final String json) { runOnUiThread(new Runnable() { @Override public void run() { paintStrip(json); } }); }
         /** Opens the page where a strip is linked. */
         @JavascriptInterface public void pairStrip() { runOnUiThread(new Runnable() { @Override public void run() { startActivity(new Intent(MainActivity.this, SettingsActivity.class).putExtra("pair", true)); } }); }
@@ -203,10 +204,18 @@ public final class MainActivity extends Activity {
         try {
             JSONObject o = new JSONObject(json);
             org.json.JSONArray c = o.getJSONArray("rgb");
-            Strip.get(this).show(new StripCode.Look(o.getBoolean("on"), c.getInt(0), c.getInt(1), c.getInt(2), o.getInt("level"), o.optString("fx"), o.optInt("speed", 50)));
+            Strip s = Strip.find(this, o.optString("id"));
+            if (s != null) s.show(new StripCode.Look(o.getBoolean("on"), c.getInt(0), c.getInt(1), c.getInt(2), o.getInt("level"), o.optString("fx"), o.optInt("speed", 50)));
         } catch (JSONException e) { /* a newer panel; ignore what this app cannot read */ }
     }
-    private void tellStrip() { web.evaluateJavascript("window.rgStrip&&window.rgStrip('" + Strip.get(this).link() + "')", null); }
+    private void tellStrip() {
+        java.util.List<Strip> l = Strip.all(this);
+        StringBuilder b = new StringBuilder("if(window.rgStrip){");
+        if (l.isEmpty()) b.append("rgStrip('none','');");
+        for (Strip s : l) b.append("rgStrip('").append(s.link()).append("','").append(s.item.id).append("');");
+        web.evaluateJavascript(b.append("}").toString(), null);
+    }
+    private void listen(boolean on) { for (Strip s : Strip.all(this)) { s.listen(on ? new Strip.Listener() { @Override public void link(String k) { tellStrip(); } } : null); if (on) s.hello(); } }
 
     private void settings(String json) {
         try {
@@ -275,21 +284,20 @@ public final class MainActivity extends Activity {
         super.onResume(); full(); web.onResume();
         if (!loaded.equals(prefs.url() + prefs.lite())) open();
         touched = SystemClock.elapsedRealtime(); target = -1; h.removeCallbacks(tick); h.post(tick);
-        Strip.get(this).listen(new Strip.Listener() { @Override public void link(String s) { tellStrip(); } });
-        Strip.get(this).hello();
+        listen(true);
         keep();
     }
     @Override protected void onPause() {
         // With a linked strip the page keeps running, so voice and phone commands still reach it.
-        if (!linked()) { Strip.get(this).listen(null); h.removeCallbacks(tick); web.onPause(); }
+        if (!linked()) { listen(false); h.removeCallbacks(tick); web.onPause(); }
         super.onPause();
     }
-    private boolean linked() { return !prefs.strip().isEmpty(); }
+    private boolean linked() { return !prefs.strips().isEmpty(); }
     private void keep() {
         Intent i = new Intent(this, KeepService.class);
         if (linked()) startService(i); else stopService(i);
     }
-    @Override protected void onDestroy() { Strip.get(this).listen(null); stopService(new Intent(this, KeepService.class)); h.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { listen(false); stopService(new Intent(this, KeepService.class)); h.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.rgBack?window.rgBack():0", new ValueCallback<String>() {
             @Override public void onReceiveValue(String r) { if (!"1".equals(r)) startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }

@@ -14,48 +14,91 @@ from homeassistant.components.light import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN, SIGNAL_SPEED, SIGNAL_STRIP
+from .const import DOMAIN, FIRST_STRIP, SIGNAL_REMOVE, SIGNAL_SPEED, SIGNAL_STRIP
 
 QUIET_AFTER = 15 * 60  # the tablet reports every 5 minutes
+
+
+def saved_strips(entry: ConfigEntry) -> dict[str, dict[str, Any]]:
+    """Return the strips that were reported before, by id."""
+    if "strips" in entry.data:
+        return dict(entry.data["strips"])
+    if entry.data.get("strip"):  # versions before 1.4 knew one strip
+        return {
+            FIRST_STRIP: {
+                "name": entry.data.get("name", ""),
+                "modes": entry.data.get("modes", []),
+                "label": "RGB light",
+            }
+        }
+    return {}
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: Any
 ) -> None:
-    """Add the light once a tablet has said that it has a strip."""
-    light: StripLight | None = None
+    """Add a light for every strip that a tablet has reported."""
+    strips = saved_strips(entry)
+    lights = {
+        strip_id: StripLight(strip_id, info, False) for strip_id, info in strips.items()
+    }
+
+    @callback
+    def save() -> None:
+        hass.config_entries.async_update_entry(
+            entry, data={"strips": {key: dict(info) for key, info in strips.items()}}
+        )
+
+    def new_label(strip_id: str) -> str:
+        if strip_id == FIRST_STRIP:
+            return "RGB light"
+        used = {info["label"] for info in strips.values()}
+        number = 2
+        while f"RGB {number}" in used:
+            number += 1
+        return f"RGB {number}"
 
     @callback
     def report(data: dict[str, Any]) -> None:
-        nonlocal light
         status = data["status"]
-        if status == "ok" and (modes := data.get("modes")):
-            keep = {"strip": True, "modes": modes, "name": data.get("name", "")}
-            if any(entry.data.get(key) != value for key, value in keep.items()):
-                hass.config_entries.async_update_entry(
-                    entry, data={**entry.data, **keep}
-                )
-        if light is None:
+        strip_id = data.get("id") or FIRST_STRIP
+        if strip_id not in strips:
             if status != "ok":
                 return
-            light = StripLight(True, entry)
-            async_add_entities([light])
-            if not entry.data.get("strip"):
-                hass.config_entries.async_update_entry(
-                    entry, data={**entry.data, "strip": True}
-                )
+            strips[strip_id] = {
+                "name": data.get("name", ""),
+                "modes": data.get("modes", []),
+                "label": new_label(strip_id),
+            }
+            save()
+            lights[strip_id] = StripLight(strip_id, strips[strip_id], True)
+            async_add_entities([lights[strip_id]])
             return
-        light.report(status)
+        new = {key: data[key] for key in ("name", "modes") if data.get(key)}
+        if any(strips[strip_id].get(key) != value for key, value in new.items()):
+            strips[strip_id].update(new)
+            save()
+        lights[strip_id].report(status)
 
-    if entry.data.get("strip"):
-        light = StripLight(False, entry)
-        async_add_entities([light])
+    @callback
+    def remove(strip_id: str) -> None:
+        if strips.pop(strip_id, None) is None:
+            return
+        lights.pop(strip_id)
+        save()
+        devices = dr.async_get(hass)
+        if device := devices.async_get_device(identifiers={(DOMAIN, strip_id)}):
+            devices.async_remove_device(device.id)  # its light goes with it
+
+    async_add_entities(list(lights.values()))
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_STRIP, report))
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_REMOVE, remove))
 
 
 class StripLight(LightEntity, RestoreEntity):
@@ -65,19 +108,20 @@ class StripLight(LightEntity, RestoreEntity):
     _attr_name = None
     _attr_should_poll = False
     _attr_assumed_state = True
-    _attr_unique_id = "bluetooth_strip"
     _attr_color_mode = ColorMode.RGB
     _attr_supported_color_modes = {ColorMode.RGB}
     _attr_supported_features = LightEntityFeature.EFFECT
-    _attr_device_info = DeviceInfo(
-        identifiers={(DOMAIN, "bluetooth_strip")}, name="RGB light"
-    )
 
-    def __init__(self, linked: bool, entry: ConfigEntry) -> None:
+    def __init__(self, strip_id: str, info: dict[str, Any], linked: bool) -> None:
         """Start off; the last look is restored later."""
         self._seen = time.monotonic() if linked else None
         self._seq = 0
-        self._entry = entry
+        self._id = strip_id
+        self._info = info
+        self._attr_unique_id = strip_id
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, strip_id)}, name=info["label"]
+        )
         self._speed = 50
         self._attr_is_on = False
         self._attr_rgb_color = (255, 120, 60)
@@ -92,15 +136,16 @@ class StripLight(LightEntity, RestoreEntity):
     @property
     def effect_list(self) -> list[str]:
         """Every moving mode that the model of the strip knows."""
-        return self._entry.data.get("modes", [])
+        return self._info.get("modes", [])
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """The number tells the tablet about a new command; the rest survives being off."""
         return {
+            "strip_id": self._id,
             "strip_seq": self._seq,
             "speed": self._speed,
-            "strip_model": self._entry.data.get("name", ""),
+            "strip_model": self._info.get("name", ""),
             "last_rgb": list(self._attr_rgb_color),
             "last_brightness": self._attr_brightness,
         }
@@ -138,9 +183,11 @@ class StripLight(LightEntity, RestoreEntity):
         self.async_write_ha_state()
 
     @callback
-    def _set_speed(self, speed: int) -> None:
-        """Change how fast the moving mode runs."""
-        self._speed = speed
+    def _set_speed(self, data: dict[str, Any]) -> None:
+        """Change how fast the moving mode runs; without an id it means every strip."""
+        if data.get("id", self._id) != self._id:
+            return
+        self._speed = data["speed"]
         self._changed()
 
     @callback

@@ -27,6 +27,10 @@
         "modes": {
           "name": "Modes",
           "description": "The moving modes the strip knows."
+        },
+        "id": {
+          "name": "Strip",
+          "description": "The strip_id shown in the attributes of its light."
         }
       }
     },
@@ -37,6 +41,20 @@
         "speed": {
           "name": "Speed",
           "description": "1 is the slowest and 100 the fastest."
+        },
+        "id": {
+          "name": "Strip",
+          "description": "Leave it out to change every strip."
+        }
+      }
+    },
+    "strip_remove": {
+      "name": "Remove a light strip",
+      "description": "Removes a strip that the tablet no longer controls.",
+      "fields": {
+        "id": {
+          "name": "Strip",
+          "description": "The strip_id shown in the attributes of its light."
         }
       }
     }

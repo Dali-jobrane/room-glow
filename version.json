@@ -1,13 +1,13 @@
 {
   "panel": {
-    "v": "2.8.0",
+    "v": "2.9.0",
     "url": "room-glow.js",
-    "note": "Keeps working while the tablet screen is off"
+    "note": "Add more RGB strips from the settings"
   },
   "app": {
-    "v": 5,
-    "name": "1.4",
+    "v": 6,
+    "name": "1.5",
     "url": "room-glow.apk",
-    "note": "RGB control keeps working with the screen off"
+    "note": "More than one RGB strip"
   }
 }

@@ -69,10 +69,10 @@ public final class SettingsActivity extends Activity {
         url.setTextDirection(View.TEXT_DIRECTION_LTR);
         url.setText(prefs.url());
         box.addView(url);
-        head("شريط RGB");
+        head("أشرطة RGB");
         state = text("", 16);
-        pair = button("ربط الشريط بالبلوتوث", new View.OnClickListener() { @Override public void onClick(View x) { pair(); } });
-        forget = button("نسيان الشريط", new View.OnClickListener() { @Override public void onClick(View x) { Strip.get(SettingsActivity.this).forget(); strip(); } });
+        pair = button("إضافة شريط RGB", new View.OnClickListener() { @Override public void onClick(View x) { pair(); } });
+        forget = button("نسيان شريط", new View.OnClickListener() { @Override public void onClick(View x) { forget(); } });
         strip();
         head("محرك العرض");
         final int v = engine();
@@ -86,10 +86,18 @@ public final class SettingsActivity extends Activity {
 
     /* ---------- light strip ---------- */
     private void strip() {
-        boolean on = !prefs.strip().isEmpty();
-        state.setText(on ? "الشريط المربوط: " + prefs.stripName() : "لم يُربط بعد. أغلق تطبيق LotusLamp X في هاتفك أولًا، وقرّب التابلت من الشريط.");
-        pair.setText(on ? "اختيار شريط آخر" : "ربط الشريط بالبلوتوث");
-        forget.setVisibility(on ? View.VISIBLE : View.GONE);
+        List<Prefs.Item> l = prefs.strips();
+        StringBuilder b = new StringBuilder();
+        for (Prefs.Item i : l) b.append(b.length() > 0 ? "، " : "الأشرطة المربوطة: ").append(i.name);
+        state.setText(b.length() > 0 ? b.toString() : "لم يُربط أي شريط بعد. أغلق تطبيق LotusLamp X في هاتفك أولًا، وقرّب التابلت من الشريط.");
+        forget.setVisibility(l.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private void forget() {
+        final List<Strip> l = Strip.all(this);
+        CharSequence[] n = new CharSequence[l.size()];
+        for (int i = 0; i < n.length; i++) n[i] = l.get(i).item.name + (n.length > 1 ? "  (" + (i + 1) + ")" : "");
+        new AlertDialog.Builder(this).setTitle("أي شريط تريد نسيانه؟").setItems(n, new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { l.get(w).forget(); strip(); } }).setNegativeButton("إلغاء", null).show();
     }
 
     private void pair() {
@@ -130,9 +138,11 @@ public final class SettingsActivity extends Activity {
         endScan(); strip();
         final List<ScanResult> l = new ArrayList<ScanResult>();
         StringBuilder other = new StringBuilder();
+        List<String> mine = new ArrayList<String>();
+        for (Prefs.Item i : prefs.strips()) { mine.add(i.address); seen.remove(i.address); }
         for (ScanResult r : seen.values()) if (StripCode.known(name(r))) l.add(r); else other.append("\n").append(name(r));
         if (l.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("لم أجد الشريط").setMessage("أغلق تطبيق LotusLamp X تمامًا، وتأكد أن الشريط موصول بالكهرباء وقريب، ثم أعد المحاولة." + (other.length() > 0 ? "\n\nأجهزة أخرى قريبة:" + other : "")).setPositiveButton("حسنًا", null).show();
+            new AlertDialog.Builder(this).setTitle(mine.isEmpty() ? "لم أجد الشريط" : "لم أجد شريطًا جديدًا").setMessage("أغلق تطبيق LotusLamp X تمامًا، وتأكد أن الشريط موصول بالكهرباء وقريب، ثم أعد المحاولة." + (other.length() > 0 ? "\n\nأجهزة أخرى قريبة:" + other : "")).setPositiveButton("حسنًا", null).show();
             return;
         }
         Collections.sort(l, new Comparator<ScanResult>() { @Override public int compare(ScanResult a, ScanResult b) { return b.getRssi() - a.getRssi(); } });
@@ -143,22 +153,21 @@ public final class SettingsActivity extends Activity {
 
     /** Turns the chosen strip blue, so a neighbor's strip is not linked by mistake. */
     private void test(ScanResult r) {
-        final Strip s = Strip.get(this);
-        s.choose(r.getDevice().getAddress(), name(r)); strip();
+        final Strip s = Strip.add(this, r.getDevice().getAddress(), name(r)); strip();
         state.setText("أتصل بالشريط"); pair.setEnabled(false);
         s.listen(new Strip.Listener() { @Override public void link(String k) {
-            if (Strip.OK.equals(k)) { s.listen(null); h.postDelayed(new Runnable() { @Override public void run() { ask(); } }, 1500); }
+            if (Strip.OK.equals(k)) { s.listen(null); h.postDelayed(new Runnable() { @Override public void run() { ask(s); } }, 1500); }
             else if (Strip.LOST.equals(k)) { s.listen(null); s.forget(); pair.setEnabled(true); strip(); if (!isFinishing()) new AlertDialog.Builder(SettingsActivity.this).setTitle("لم ينجح الاتصال").setMessage("أغلق تطبيق LotusLamp X في كل الهواتف، ثم أعد المحاولة.").setPositiveButton("حسنًا", null).show(); }
         } });
         s.show(new StripCode.Look(true, 0, 0, 255, 100, "", 50));
     }
 
-    private void ask() {
+    private void ask(final Strip s) {
         pair.setEnabled(true); strip();
         if (isFinishing()) return;
         new AlertDialog.Builder(this).setTitle("هل صار الشريط أزرق؟").setCancelable(false)
-            .setPositiveButton("نعم", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { Toast.makeText(SettingsActivity.this, "تم ربط الشريط", Toast.LENGTH_LONG).show(); } })
-            .setNegativeButton("لا", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { String n = prefs.stripName(); Strip.get(SettingsActivity.this).forget(); strip(); state.setText("ألغيت الربط. اسم الجهاز الذي جرّبته: " + n); } }).show();
+            .setPositiveButton("نعم", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { Toast.makeText(SettingsActivity.this, "تم ربط الشريط. سمّه من إعدادات اللوحة", Toast.LENGTH_LONG).show(); } })
+            .setNegativeButton("لا", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { s.forget(); strip(); state.setText("ألغيت الربط. اسم الجهاز الذي جرّبته: " + s.item.name); } }).show();
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {

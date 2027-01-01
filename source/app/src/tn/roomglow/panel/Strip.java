@@ -20,11 +20,21 @@ final class Strip {
     /** none: no strip chosen. ok: reachable last time. lost: did not answer. wait: not tried yet. */
     static final String NONE = "none", OK = "ok", LOST = "lost", WAIT = "wait";
     private static final int TRIES = 3, CONNECT_MS = 12000, WRITE_MS = 2500, IDLE_MS = 60000, AGAIN_MS = 120000;
-    private static Strip one;
-    static Strip get(Context c) { if (one == null) one = new Strip(c.getApplicationContext()); return one; }
+    private static final java.util.Map<String, Strip> MADE = new java.util.HashMap<String, Strip>();
+    private static Strip joining; // old Bluetooth chips fail when two connections start at once
+    /** Every linked strip, in the order they were added. */
+    static java.util.List<Strip> all(Context c) {
+        java.util.List<Strip> l = new java.util.ArrayList<Strip>();
+        for (Prefs.Item i : new Prefs(c).strips()) l.add(of(c, i));
+        return l;
+    }
+    private static Strip of(Context c, Prefs.Item i) { Strip s = MADE.get(i.id); if (s == null) MADE.put(i.id, s = new Strip(c.getApplicationContext(), i)); return s; }
+    /** A missing id means the first strip, as panels before 2.9 send it. */
+    static Strip find(Context c, String id) { java.util.List<Strip> l = all(c); for (Strip s : l) if (s.item.id.equals(id)) return s; return id.isEmpty() && !l.isEmpty() ? l.get(0) : null; }
+    static Strip add(Context c, String address, String name) { return of(c, new Prefs(c).addStrip(address, name)); }
 
     private final Context ctx;
-    private final Prefs prefs;
+    final Prefs.Item item;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ArrayDeque<byte[]> queue = new ArrayDeque<byte[]>();
     private Listener listener;
@@ -37,12 +47,14 @@ final class Strip {
     private boolean greeted;
     private String link;
 
-    private Strip(Context c) { ctx = c; prefs = new Prefs(c); link = prefs.strip().isEmpty() ? NONE : WAIT; }
+    private Strip(Context c, Prefs.Item i) { ctx = c; item = i; link = WAIT; }
 
     private final Runnable late = new Runnable() { @Override public void run() { fail(); } };
     private final Runnable next = new Runnable() { @Override public void run() { pump(); } };
     private final Runnable rest = new Runnable() { @Override public void run() { drop(); } };
     private final Runnable again = new Runnable() { @Override public void run() { tries = 0; if (gatt == null) connect(); } };
+    private final Runnable join = new Runnable() { @Override public void run() { if (gatt == null) connect(); } };
+    private boolean gone;
 
     String link() { return link; }
     void listen(Listener l) { listener = l; if (l != null) l.link(link); }
@@ -50,18 +62,13 @@ final class Strip {
 
     static BluetoothAdapter adapter(Context c) { BluetoothManager m = (BluetoothManager) c.getSystemService(Context.BLUETOOTH_SERVICE); return m == null ? null : m.getAdapter(); }
 
-    void choose(String address, String name) {
-        drop(); h.removeCallbacks(again); want = null; tries = 0;
-        prefs.p.edit().putString("strip", address).putString("stripName", name).apply();
-        say(WAIT);
-    }
-    void forget() { drop(); h.removeCallbacks(again); want = null; prefs.p.edit().remove("strip").remove("stripName").apply(); say(NONE); }
+    void forget() { gone = true; drop(); h.removeCallbacks(again); h.removeCallbacks(join); want = null; new Prefs(ctx).removeStrip(item.id); MADE.remove(item.id); say(NONE); }
 
     /** Look for the strip once, so Home Assistant knows whether it is there. */
     void hello() { if (!NONE.equals(link) && gatt == null && !OK.equals(link)) { h.removeCallbacks(again); again.run(); } }
 
     void show(StripCode.Look l) {
-        if (prefs.strip().isEmpty()) return;
+        if (gone) return;
         // The same order again means the person sees something else (a remote or a power cut), so say everything anew.
         if (l.same(want) && l.same(have)) have = null;
         want = l; h.removeCallbacks(rest);
@@ -70,14 +77,16 @@ final class Strip {
     }
 
     private void connect() {
-        h.removeCallbacks(next);
+        h.removeCallbacks(next); h.removeCallbacks(join);
         BluetoothAdapter a = adapter(ctx);
-        if (a == null || prefs.strip().isEmpty()) return;
-        if (!a.isEnabled()) { if (want == null) { lost(); return; } a.enable(); if (++tries > TRIES) { lost(); return; } h.removeCallbacks(again); h.postDelayed(new Runnable() { @Override public void run() { if (gatt == null) connect(); } }, 2500); return; }
-        code = StripCode.of(prefs.stripName());
+        if (a == null || gone) return;
+        if (!a.isEnabled()) { if (want == null) { lost(); return; } a.enable(); if (++tries > TRIES) { lost(); return; } h.removeCallbacks(again); h.postDelayed(join, 2500); return; }
+        if (joining != null && joining != this) { h.postDelayed(join, 400); return; }
+        joining = this;
+        code = StripCode.of(item.name);
         greeted = false; have = null; // another phone may have changed it since
         try {
-            BluetoothDevice d = a.getRemoteDevice(prefs.strip());
+            BluetoothDevice d = a.getRemoteDevice(item.address);
             gatt = Build.VERSION.SDK_INT >= 23 ? d.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE) : d.connectGatt(ctx, false, cb);
         } catch (RuntimeException e) { gatt = null; }
         if (gatt == null) { fail(); return; }
@@ -85,6 +94,7 @@ final class Strip {
     }
 
     private void drop() {
+        if (joining == this) joining = null;
         h.removeCallbacks(late); h.removeCallbacks(next); h.removeCallbacks(rest);
         queue.clear(); flying = null; sending = null; pipe = null; have = null;
         BluetoothGatt g = gatt; gatt = null;
@@ -93,7 +103,7 @@ final class Strip {
 
     private void fail() {
         drop();
-        if (++tries < TRIES) { h.postDelayed(new Runnable() { @Override public void run() { if (gatt == null) connect(); } }, 700); return; }
+        if (++tries < TRIES) { h.postDelayed(join, 700); return; }
         lost();
     }
     private void lost() { want = null; say(LOST); h.removeCallbacks(again); h.postDelayed(again, AGAIN_MS); }
@@ -130,7 +140,7 @@ final class Strip {
             if (g != gatt) return;
             pipe = find(g, code.write);
             if (pipe == null) { fail(); return; }
-            h.removeCallbacks(late); tries = 0; say(OK);
+            h.removeCallbacks(late); tries = 0; if (joining == Strip.this) joining = null; say(OK);
             h.removeCallbacks(next); h.postDelayed(next, 150);
         } }); }
         @Override public void onCharacteristicWrite(final BluetoothGatt g, BluetoothGattCharacteristic c, final int status) { h.post(new Runnable() { @Override public void run() {

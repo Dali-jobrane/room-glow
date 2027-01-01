@@ -146,3 +146,5 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px so
 .room{overflow:hidden;overflow:clip}
 .fol{min-width:0}.fst{display:none!important}.fon .fst{display:flex!important;margin-top:8px!important;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.fst::-webkit-scrollbar{display:none}.fst .chip{flex:none;height:42px;padding:0 15px;font-size:15px}.nost .opts .syncs{display:none}.opts{flex-wrap:wrap}.opts .tg{gap:9px}
 [data-l=phone] .sv.md{gap:9px}[data-l=phone] .fon .fst{margin-top:4px!important}[data-l=phone] .fst .chip{height:36px;padding:0 12px;font-size:13px}
+.spk{display:none;margin:0!important;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0;flex:0 1 auto}.spk::-webkit-scrollbar{display:none}.spk .chip{flex:none;height:44px;padding:0 16px;font-size:15px}.spk .chip.off{opacity:.45}.nosp .spx{display:none!important}.shd{gap:14px}.shd .stabs{margin-right:8px!important}
+[data-l=phone] .shd,[data-l=tall] .shd{flex-wrap:wrap}[data-l=phone] .spk,[data-l=tall] .spk{order:5;flex:1 1 100%}[data-l=phone] .spk .chip{height:38px;font-size:14px;padding:0 13px}[data-l=phone] .shd{gap:8px}
