@@ -7,7 +7,7 @@ import { KEY, BAT, merge, check, install, ensureDash, ensureBattery, app } from 
 import "./studio.js";
 import { isMelk, label, GROUPS, group, draw, suit, seed, STYLES } from "./modes.js";
 
-const VERSION = "2.10.0";
+const VERSION = "2.11.0";
 // The Bluetooth strip: name, color, what the button shows
 const STRIP = [["Red", [255, 0, 0]], ["Orange", [255, 70, 0]], ["Yellow", [255, 170, 0]], ["Green", [0, 255, 0]], ["Cyan", [0, 255, 200]], ["Blue", [0, 0, 255]], ["Purple", [130, 0, 255]], ["Pink", [255, 0, 110]], ["Warm", [255, 120, 30]], ["White", [255, 255, 255]]];
 // name, LCD label, icon, colour of the moving air
@@ -31,7 +31,7 @@ const back = `<button class="bk">${I("left")}Home</button>`;
 const HTML = `<div class="room"><div class="sky"><canvas class="gl"></canvas><canvas class="fx"></canvas></div><div class="board">
 <section class="v home on"><div class="left"><div class="time" role="timer"><b></b><b></b><i>:</i><b></b><b></b></div><div class="date"></div><div class="now"><span class="wi"></span><span class="wt"></span><span class="alarm"></span><span class="bat"></span></div>
  <div class="ribbon"></div><div class="days"></div><div class="moods"></div>
- <div class="foot"><button class="night">${I("moon")}<span>Good night</span><small>Hold</small></button><button class="fs" aria-label="Full screen">${I("expand")}</button><button class="fs gear" aria-label="Settings">${I("sliders")}</button></div></div>
+ <div class="foot"><button class="night">${I("moon")}<span>Good night</span><small>Hold</small></button><button class="alloff" aria-label="Turn everything off">${I("power")}<span>All off</span></button><button class="fs" aria-label="Full screen">${I("expand")}</button><button class="fs gear" aria-label="Settings">${I("sliders")}</button></div></div>
  <div class="grid">${tank("t lamp")}<button class="rd more" aria-label="Lamp colors">${I("palette")}</button></div>
   <div class="t music" data-go="player"><div class="cov"><img alt=""><img alt=""></div><div class="shade"></div><div class="vinyl"><div class="lab"></div><div class="sheen"></div></div><div class="mhead">${eq}<span>Echo Spot</span><button class="rd" data-go="player" aria-label="Open player">${I("disc")}</button></div>
    <div class="mbody"><div class="mt" dir="auto"></div><div class="ma" dir="auto"></div><div class="prog"><i></i></div><div class="mc"><button class="rd trk" data-m="media_previous_track" aria-label="Previous song">${I("prev")}</button><button class="rd pp trk" aria-label="Play or pause">${I("play")}</button><button class="rd trk" data-m="media_next_track" aria-label="Next song">${I("next")}</button><button class="go">${I("play")}<span><u>Play </u>Spotify</span></button></div></div></div>
@@ -138,7 +138,7 @@ class RoomGlow extends HTMLElement {
     if (!this.ready || this.run) return; if (!this.preview || this.feeder) window.rgStrip = (k, id) => this.stripLink(k, id); this.run = true; this.last = 0; this.slow = 0;
     this.ro = new ResizeObserver(() => this.fit()); this.ro.observe(this); this.onR = () => this.fit(); addEventListener("resize", this.onR); this.onS = () => { if (this.layout === "phone" && !this.sq) this.sq = requestAnimationFrame(() => { this.sq = 0; this.aim(); }); }; addEventListener("scroll", this.onS, { passive: true });
     this.onK = (e) => { if (e.key === "Escape") this.view !== "home" && this.go("home"); }; addEventListener("keydown", this.onK); this.onF = () => { if (!document.fullscreenElement && this.kio && this.kio !== "cfg" && this.fsOn) { this.fsOn = false; this.kiosk(false); } }; document.addEventListener("fullscreenchange", this.onF);
-    if (!this.preview) if (this.c.kiosk || store.get("kiosk") === "1" || (/RoomGlowApp/.test(navigator.userAgent) && store.get("kiosk") !== "0")) this.kiosk(true, true);
+    if (!this.preview) if (this.c.kiosk || store.get("kiosk") === "1" || (/RoomGlowApp|Home ?Assistant\/.*(iPhone|iOS)|iPhone.*Home ?Assistant\//.test(navigator.userAgent) && store.get("kiosk") !== "0")) this.kiosk(true, true);
     this.fit(); this.sec = setInterval(() => this.clock(), 1000); this.loop = (t) => { if (!this.run) return; if (this.lite) return this.liteLoop(t); this.raf = requestAnimationFrame(this.loop); this.frame(t); }; this.raf = requestAnimationFrame(this.loop); if (this.h) { this.forecasts(); this.startup(); }
     if (!this.preview) { this.onL = () => this.link(); addEventListener("location-changed", this.onL); addEventListener("popstate", this.onL); setTimeout(this.onL, 60); }
   }
@@ -158,7 +158,7 @@ class RoomGlow extends HTMLElement {
     const top = this.kio ? 0 : hd ? hd.getBoundingClientRect().height : Math.max(0, this.getBoundingClientRect().top + scrollY), H = Math.max(280, innerHeight - top);
     if (this.preview) { this.W = W; this.H = this.clientHeight || W * 0.6; this.top = 0; this.scale = W / 1280; this.layout = "wide"; this.room.dataset.l = "wide"; this.board.style.width = "1280px"; this.board.style.transform = `scale(${this.scale})`; this.size(); return; }
     const l = W < 560 ? "phone" : W / H > 1.12 ? "wide" : "tall"; const s = l === "phone" ? W / 390 : l === "wide" ? clamp(Math.min(W / 1280, H / 744), 0.4, 2.4) : clamp(Math.min(W / 800, H / 1224), 0.4, 2.4);
-    this.W = W; this.H = H; this.top = top; this.scale = s; this.layout = l; this.room.dataset.l = l; const b = this.board.style; b.width = W / s + "px"; b.transform = `scale(${s})`;
+    this.W = W; this.H = H; this.top = top; this.scale = s; const was = this.layout; this.layout = l; this.room.dataset.l = l; if (was !== l && this.S.sky && this.h) this.paintSky(); const b = this.board.style; b.width = W / s + "px"; b.transform = `scale(${s})`;
     this.room.style.setProperty("--rs", (Math.min(W / 900, H / 620) * 1).toFixed(3) + "px"); this.size();
   }
   size() {
@@ -170,7 +170,7 @@ class RoomGlow extends HTMLElement {
     const { hui, main } = this.hosts(); const put = (h, id, t) => { if (!h || !h.shadowRoot) return; let s = h.shadowRoot.getElementById ? h.shadowRoot.querySelector("#" + id) : null; if (t && !s) { s = document.createElement("style"); s.id = id; s.textContent = t; h.shadowRoot.appendChild(s); } if (!t && s) s.remove(); };
     put(hui, "rg-kiosk", on && ".header{display:none!important}#view{padding-top:0!important;margin-top:0!important;min-height:100vh!important;--header-height:0px!important}");
     put(main, "rg-kiosk", on && "ha-sidebar{display:none!important}ha-drawer{--mdc-drawer-width:0px!important;--ha-sidebar-width:0px!important;--divider-color:transparent}:host{--mdc-drawer-width:0px!important;--ha-sidebar-width:0px!important;--header-height:0px!important}partial-panel-resolver{--mdc-top-app-bar-width:100%!important}");
-    this.kio = on; const f = this.q(".fs:not(.gear)"); f.innerHTML = I(on ? "shrink" : "expand"); f.setAttribute("aria-label", on ? "Leave full screen" : "Full screen");
+    this.kio = on; cls(this.room, "kio", on); const f = this.q(".fs:not(.gear)"); f.innerHTML = I(on ? "shrink" : "expand"); f.setAttribute("aria-label", on ? "Leave full screen" : "Full screen");
     if (!quiet) { store.set("kiosk", on ? "1" : "0"); try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => (this.fsOn = true)).catch(() => {}); if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* not allowed here */ } }
     setTimeout(() => this.fit(), 60); setTimeout(() => this.fit(), 420);
   }
@@ -366,7 +366,7 @@ paintModes2(s) {
 
   /* ---------- weather ---------- */
   paintSky() {
-    const s = this.S.sky, k = SKY[s.kind] || ["", "cloud"], el = this.S.sun.el, day = el > -2, ic = k[1] === "sun" && !day ? "moon" : k[1]; const wi = this.q(".wi"); if (wi.dataset.i !== ic) { wi.dataset.i = ic; wi.innerHTML = I(ic); } txt(this.q(".wt"), s.t == null ? "" : `${Math.round(s.t)}\u00b0 ${!day && k[0] === "Sunny" ? "Clear" : k[0]}${s.hum != null ? `, ${Math.round(s.hum)}% humidity` : ""}`);
+    const s = this.S.sky, k = SKY[s.kind] || ["", "cloud"], el = this.S.sun.el, day = el > -2, ic = k[1] === "sun" && !day ? "moon" : k[1]; const wi = this.q(".wi"); if (wi.dataset.i !== ic) { wi.dataset.i = ic; wi.innerHTML = I(ic); } txt(this.q(".wt"), s.t == null ? "" : `${Math.round(s.t)}\u00b0 ${!day && k[0] === "Sunny" ? "Clear" : k[0]}${s.hum != null && this.layout !== "phone" ? `, ${Math.round(s.hum)}% humidity` : ""}`);
     const [a, b] = skyColors(el, k[1]); this.live.to.sA = a; this.live.to.sB = b; this.live.wx.kind = k[1]; this.live.wx.stars = el < -5 ? (k[1] === "moon" || k[1] === "sun" ? 1 : k[1] === "partly" ? 0.5 : 0.12) : 0; const al = this.q(".alarm"), h = this.S.alarm > Date.now() ? I("bell") + hhmm(new Date(this.S.alarm)) : ""; if (al.dataset.h !== h) { al.dataset.h = h; al.innerHTML = h; } this.drawRibbon();
   }
   forecasts() {
@@ -408,6 +408,12 @@ paintModes2(s) {
     const rm = this.q(".rm"), k = m.playing && !this.nightMode ? m.title + this.artU : ""; if (rm.dataset.k !== k) { rm.dataset.k = k; rm.innerHTML = ""; if (k) { if (this.artU) { const i = new Image(); i.alt = ""; i.src = this.artU; rm.appendChild(i); } const t = document.createElement("div"); t.dir = "auto"; t.textContent = m.title; const a = document.createElement("span"); a.textContent = m.artist; t.appendChild(a); rm.appendChild(t); } }
     this.q(".rs").style.display = m.playing ? "" : "none"; this.q(".nc .slp").style.display = m.playing ? "" : "none"; txt(this.q(".wk b"), `${pad2(Math.floor(this.wakeAt / 60))}:${pad2(this.wakeAt % 60)}`);
   }
+  // Everything in the room, after a second tap.
+  allOff(b) {
+    if (!(this.offAsk > Date.now())) { this.offAsk = Date.now() + 3500; b.classList.add("sure"); setTimeout(() => b.classList.remove("sure"), 3500); return this.say("Tap again to turn everything off"); } this.offAsk = 0; b.classList.remove("sure"); this.say("Everything is off");
+    if (this.h.states["script.room_all_off"]) { this.act("script", "turn_on", {}, "script.room_all_off"); if (this.S.ac && this.S.ac.on) this.acPut({ on: false, until: Date.now() + 9000 }); return; }
+    this.act("light", "turn_off", {}, this.c.light); const l = (this.S.strips || []).filter((x) => x.on).map((x) => x.id); if (l.length) this.act("light", "turn_off", {}, l); if (this.cl) this.act("climate", "turn_off", {}, this.cl); else if (this.c.air_off) this.act("scene", "turn_on", {}, this.c.air_off); if (this.S.tv && this.S.tv.on) this.tvPower();
+  }
   goodNight() { if ((this.S.strips || []).some((x) => x.on)) { this.pick = ""; this.derive(); this.strip(false, {}, {}, true); } if (this.S.ac && this.S.ac.ends) this.acTimer(0); if (this.c.night) { this.act("script", "turn_on", {}, this.c.night); if (this.cl && this.S.ac.on) this.act("climate", "turn_off", {}, this.cl); } else { this.act("light", "turn_off", {}, this.c.light); this.c.air_off && this.act("scene", "turn_on", {}, this.c.air_off); } if (this.S.ac) this.acPut({ on: false }); this.lv = 0; this.holdL = Date.now() + 3000; this.paintLamp(); this.go("home"); this.rest(true); }
   setAlarm() { const h = Math.floor(this.wakeAt / 60), m = this.wakeAt % 60, t = `${h % 12 || 12}:${pad2(m)} ${h < 12 ? "am" : "pm"}`; store.set("alarm", this.wakeAt); this.voice(`set an alarm for ${t}`, `Asked Echo for a ${pad2(h)}:${pad2(m)} alarm`); }
   mood(k, el) {
@@ -444,7 +450,7 @@ paintModes2(s) {
     R.addEventListener("click", (e) => {
       const b = e.target.closest("button"), d = b ? b.dataset : {};
       if (b) {
-        if (b.classList.contains("bk")) return this.go("home"); if (d.go) return this.go(d.go); if (b.classList.contains("go")) return this.spotify();
+        if (b.classList.contains("alloff")) return this.allOff(b); if (b.classList.contains("bk")) return this.go("home"); if (d.go) return this.go(d.go); if (b.classList.contains("go")) return this.spotify();
         if (b.classList.contains("pp")) { const m = this.S.music; return m && m.has ? this.media(m.playing ? "media_pause" : "media_play") : this.spotify(); } if (d.m) return this.media(d.m); if (b.classList.contains("mu")) return this.media("volume_mute", { is_volume_muted: !this.S.music.muted });
         if (d.say) return this.askFor(d.say, b.textContent.replace(/^More /, "")); if (b.classList.contains("syncs")) return this.setFollowStrip(!this.U.strip.follow); if (d.fs) { this.sPal = ""; this.saveStrip({ style: d.fs }); return this.followStrip(); } if (b.classList.contains("sync")) return this.setFollow(!this.follow); if (b.classList.contains("slp")) return this.voice("set a sleep timer for 30 minutes", "Music will stop in 30 minutes");
         if (b.classList.contains("bp")) { this.beeps = !this.beeps; store.set("beep", this.beeps ? "1" : "0"); this.audio(); this.beep(true); return this.paintBeep(); }

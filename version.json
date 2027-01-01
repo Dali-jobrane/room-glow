@@ -1,8 +1,8 @@
 {
   "panel": {
-    "v": "2.10.0",
+    "v": "2.11.0",
     "url": "room-glow.js",
-    "note": "Phone shortcuts can open any part of the panel"
+    "note": "New iPhone layout: the whole room on one screen"
   },
   "app": {
     "v": 6,
