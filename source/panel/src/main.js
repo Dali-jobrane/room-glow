@@ -5,9 +5,9 @@ import { I, SKY, segs, setSegs } from "./icons.js";
 import { Room, Liquid, skyColors } from "./room.js";
 import { KEY, BAT, merge, check, install, ensureDash, ensureBattery, app } from "./settings.js";
 import "./studio.js";
-import { isMelk, label, GROUPS, group, draw } from "./modes.js";
+import { isMelk, label, GROUPS, group, draw, suit, seed, STYLES } from "./modes.js";
 
-const VERSION = "2.6.0";
+const VERSION = "2.7.0";
 // The Bluetooth strip: name, color, what the button shows
 const STRIP = [["Red", [255, 0, 0]], ["Orange", [255, 70, 0]], ["Yellow", [255, 170, 0]], ["Green", [0, 255, 0]], ["Cyan", [0, 255, 200]], ["Blue", [0, 0, 255]], ["Purple", [130, 0, 255]], ["Pink", [255, 0, 110]], ["Warm", [255, 120, 30]], ["White", [255, 255, 255]]];
 // name, LCD label, icon, colour of the moving air
@@ -45,7 +45,7 @@ const HTML = `<div class="room"><div class="sky"><canvas class="gl"></canvas><ca
  <div class="pc up" style="--i:3"><button class="rd" data-m="media_previous_track" aria-label="Previous song">${I("prev")}</button><button class="rd pp" aria-label="Play or pause">${I("play")}</button><button class="rd" data-m="media_next_track" aria-label="Next song">${I("next")}</button><button class="go">${I("play")}<span>Play Spotify</span></button></div>
  <div class="vrow up" style="--i:4"><button class="rd mu" aria-label="Mute">${I("vol")}</button><div class="sl vol" role="slider" tabindex="0" aria-label="Echo volume" aria-valuemin="0" aria-valuemax="100"><i></i></div><b class="vn"></b></div>
  <div class="chips asks up" style="--i:5"></div><form class="ask sing up" style="--i:6"><input type="text" maxlength="80" placeholder="Song, artist or mood" aria-label="Song, artist or mood" enterkeyhint="go" autocomplete="off"><button>Play</button></form>
- <div class="opts up" style="--i:7"><button class="tg sync" role="switch"><span class="sw"></span>Lamp follows the cover</button><button class="lnk slp">${I("timer")}Stop in 30 min</button></div></div></section>
+ <div class="opts up" style="--i:7"><button class="tg sync" role="switch"><span class="sw"></span>Lamp follows the cover</button><button class="tg syncs" role="switch"><span class="sw"></span>RGB follows too</button><button class="lnk slp">${I("timer")}Stop in 30 min</button></div></div></section>
 
 <section class="v climate">${back}${unit("big")}<div class="cs up" style="--i:2"><div class="cbig"></div><div class="cl"></div><div class="acm"></div><div class="tmr"><div class="s th">Turn off in</div><div class="chips"></div></div><div class="s hint"></div><button class="tg bp" role="switch"><span class="sw"></span>Beep like the real one</button></div>
  <div class="remote up" style="--i:1"><div class="r-lit"></div><div class="r-ir"></div><div class="lcd"><div class="l-m"></div><div class="l-f"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i></div><div class="l-t">${segs()}</div><div class="l-c">&deg;C</div><div class="l-b"><span class="lb1"></span><span class="lb2"></span></div></div>
@@ -61,6 +61,7 @@ const HTML = `<div class="room"><div class="sky"><canvas class="gl"></canvas><ca
   <div class="up pc1" style="--i:3"><div class="h3">Color</div><div class="sl hue" role="slider" tabindex="0" aria-label="RGB light color"><i></i></div></div>
   <div class="pre five up pc1" style="--i:4">${STRIP.map((p, i) => `<button data-sc="${i}"><i style="--o1:rgb(${p[1]});--o2:rgb(${p[1].map((x) => Math.round(x * 0.62))})"></i>${p[0]}</button>`).join("")}</div>
   <div class="up pm1 spx" style="--i:3"><div class="h3">Speed</div><div class="sl ssp" role="slider" tabindex="0" aria-label="Mode speed"><i></i></div></div>
+  <div class="up pm1 fol" style="--i:4"><button class="tg syncs" role="switch"><span class="sw"></span>Follow the album cover</button><div class="chips fst">${STYLES.map((x) => `<button class="chip" data-fs="${x}">${x}</button>`).join("")}</div></div>
   <div class="up pm1 mnav" style="--i:4"><button class="rd" data-sn="-1" aria-label="Previous mode">${I("left")}</button><div class="mnm"></div><button class="rd nx" data-sn="1" aria-label="Next mode">${I("left")}</button></div>
   <div class="up pm1 mlw" style="--i:5"><div class="chips mgs"></div><div class="mls"></div></div></div></section>
 
@@ -203,7 +204,7 @@ class RoomGlow extends HTMLElement {
     const w = st[c.weather], wa = a(w); S.sky = { kind: w ? w.state : "", t: wa.temperature, hum: wa.humidity, wind: wa.wind_speed }; const sn = st["sun.sun"], sa = a(sn); S.sun = { el: sa.elevation == null ? (new Date().getHours() > 7 && new Date().getHours() < 18 ? 30 : -20) : sa.elevation, rise: Date.parse(sa.next_rising) || 0, set: Date.parse(sa.next_setting) || 0 };
     const al = st[this.ent.alarm]; S.alarm = al ? Date.parse(al.state) || 0 : 0; const mo = st[this.ent.motion]; if (mo && mo.state === "on" && this.mo === "off" && this.resting && !this.nightMode) this.wake(); this.mo = mo && mo.state;
   }
-  paint() { this.paintLamp(); this.paintMusic(); this.paintAir(); this.paintTv(); this.paintSky(); this.paintCustom(); this.paintStrip(); this.aim(); }
+  paint() { this.paintLamp(); this.paintMusic(); this.paintAir(); this.paintTv(); this.paintSky(); this.paintCustom(); this.paintStrip(); this.paintFollow(); this.followStrip(); this.aim(); }
 
   /* ---------- light strip over Bluetooth ---------- */
   // The tablet app talks to the strip. Every other screen only changes the light in Home Assistant.
@@ -229,6 +230,14 @@ paintModes2(s) {
     if (ml.dataset.k !== key) { ml.dataset.k = key; this.mord = M.map((x, k) => k).filter((k) => !many || (k < 213 && group(nm(M[k])) === this.mg)); gs.innerHTML = many ? GROUPS.map((g) => `<button class="chip" data-mg="${g}">${g}</button>`).join("") : ""; gs.style.display = many ? "" : "none"; ml.innerHTML = M.length ? this.mord.map((k) => `<button data-sf="${k}"><canvas width="240" height="14"></canvas><span>${esc(nm(M[k]))}</span></button>`).join("") : '<div class="s">Update the tablet app to see every mode</div>'; ml.scrollTop = 0; this.msel = null; const gc = gs.querySelector(`[data-mg="${this.mg}"]`); if (gc) gs.scrollLeft = gc.offsetLeft - gs.offsetLeft - 60; }
     this.qa("[data-mg]").forEach((e) => cls(e, "on", e.dataset.mg === this.mg)); txt(this.q(".mnm"), i < 0 ? "Choose a mode" : nm(s.fx)); const at = this.mord.indexOf(i); if (this.msel !== at) { Array.from(ml.children).forEach((e, k) => cls(e, "on", k === at)); this.msel = at; this.showMode(); }
     if (!this.artT) this.artT = setInterval(() => this.playModes(), this.lite ? 130 : 70);
+  }
+  // Shared by every screen, and carried out by the tablet because it is the one that reaches the strip.
+  saveStrip(x) { Object.assign(this.U.strip, x); this.paintFollow(); const h = this.h; if (!this.preview && h && h.callWS) h.callWS({ type: "frontend/set_system_data", key: KEY, value: this.U }).catch(() => this.say("Only an administrator can change this")); }
+  paintFollow() { const f = this.U.strip, s = this.S.strip; this.qa(".syncs").forEach((e) => { cls(e, "on", f.follow); e.setAttribute("aria-checked", f.follow); }); cls(this.q(".sv"), "fon", f.follow); cls(this.room, "nost", !s); this.qa("[data-fs]").forEach((e) => cls(e, "on", e.dataset.fs === f.style)); }
+  setFollowStrip(v) { this.sPal = ""; if (v && this.S.strip && !this.S.strip.dead && !this.S.strip.on) this.strip(true, {}, {}, true); this.saveStrip({ follow: v }); this.say(v ? "RGB now moves in the colors of each cover" : "RGB keeps its own mode"); this.followStrip(); }
+  followStrip() {
+    const f = this.U.strip, m = this.S.music, s = this.S.strip, p = this.pal; if (!f.follow) { this.sPal = ""; return; } if ( this.preview || !app() || !app().strip || !m || !m.playing || !s || s.dead || !s.on || !s.modes.length || !p) return; const k = p.key + f.style; if (k === this.sPal) return; this.sPal = k;
+    const fx = suit(s.modes, p.c, f.style, seed(p.key)); if (fx && fx !== s.fx) this.strip(true, { effect: fx }, { fx }, true);
   }
   // Only the pictures in sight are drawn, and only while this page is open.
   playModes() {
@@ -279,7 +288,7 @@ paintModes2(s) {
     if (path === this.artP) return; this.artP = path; const sets = [this.qa(".cov img"), this.qa(".sleeve img")];
     if (!path) { sets.forEach((s) => s.forEach((i) => i.classList.remove("on"))); this.colors([[106, 79, 140], [61, 74, 128], [42, 39, 64]]); this.pal = null; return; }
     const url = this.h.hassUrl ? this.h.hassUrl(path) : path, im = new Image(); if (/^https?:/.test(url) && url.indexOf(location.origin) !== 0) im.crossOrigin = "anonymous"; const n = (this.artN = (this.artN || 0) + 1);
-    im.onload = () => { if (n !== this.artN) return; sets.forEach((s) => { const cur = s[0].classList.contains("on") ? 0 : 1, nx = s[1 - cur]; nx.src = url; nx.classList.add("on"); s[cur].classList.remove("on"); }); this.artU = url; this.q(".lab img").src = url; try { this.pal = Object.assign(palette(im), { key: path }); this.colors(this.pal.c); } catch (e) { this.pal = null; } if (this.resting) this.paintRest(); this.followCover(); };
+    im.onload = () => { if (n !== this.artN) return; sets.forEach((s) => { const cur = s[0].classList.contains("on") ? 0 : 1, nx = s[1 - cur]; nx.src = url; nx.classList.add("on"); s[cur].classList.remove("on"); }); this.artU = url; this.q(".lab img").src = url; try { this.pal = Object.assign(palette(im), { key: path }); this.colors(this.pal.c); } catch (e) { this.pal = null; } if (this.resting) this.paintRest(); this.followCover(); this.followStrip(); };
     im.onerror = () => { if (n === this.artN) sets.forEach((s) => s.forEach((i) => i.classList.remove("on"))); }; im.src = url;
   }
   colors(c) { ["--c1", "--c2", "--c3"].forEach((k, i) => this.style.setProperty(k, rgba(c[i]))); this.live.to.m = c; }
@@ -426,7 +435,7 @@ paintModes2(s) {
       if (b) {
         if (b.classList.contains("bk")) return this.go("home"); if (d.go) return this.go(d.go); if (b.classList.contains("go")) return this.spotify();
         if (b.classList.contains("pp")) { const m = this.S.music; return m && m.has ? this.media(m.playing ? "media_pause" : "media_play") : this.spotify(); } if (d.m) return this.media(d.m); if (b.classList.contains("mu")) return this.media("volume_mute", { is_volume_muted: !this.S.music.muted });
-        if (d.say) return this.askFor(d.say, b.textContent.replace(/^More /, "")); if (b.classList.contains("sync")) return this.setFollow(!this.follow); if (b.classList.contains("slp")) return this.voice("set a sleep timer for 30 minutes", "Music will stop in 30 minutes");
+        if (d.say) return this.askFor(d.say, b.textContent.replace(/^More /, "")); if (b.classList.contains("syncs")) return this.setFollowStrip(!this.U.strip.follow); if (d.fs) { this.sPal = ""; this.saveStrip({ style: d.fs }); return this.followStrip(); } if (b.classList.contains("sync")) return this.setFollow(!this.follow); if (b.classList.contains("slp")) return this.voice("set a sleep timer for 30 minutes", "Music will stop in 30 minutes");
         if (b.classList.contains("bp")) { this.beeps = !this.beeps; store.set("beep", this.beeps ? "1" : "0"); this.audio(); this.beep(true); return this.paintBeep(); }
         if (b.classList.contains("rgo")) return this.S.strip && !this.S.strip.dead ? this.go("stripv") : app() && app().pairStrip ? app().pairStrip() : null; if (b.classList.contains("spw")) return this.strip(!(this.S.strip && this.S.strip.on), {}, {}, true); if (d.sc) { const c = STRIP[+d.sc][1]; return this.strip(true, { rgb_color: c }, { rgb: c, fx: "" }, true); } if (d.sf) return this.mode(+d.sf); if (d.sn) { const o = this.mord || [], at = this.msel == null ? -1 : this.msel; return this.mode(o[at < 0 ? (d.sn > 0 ? 0 : o.length - 1) : (at + +d.sn + o.length) % o.length]); } if (d.mg) { this.mg = d.mg; return this.paintStrip(); } if (d.st) { this.stab = d.st; this.paintStrip(); return this.showMode(); }
         if (b.classList.contains("acp")) return this.acPower(b); if (d.step) return this.acStep(+d.step, b); if (d.q) { if (d.q[0] === "x") { this.fire(b); return this.act("scene", "turn_on", {}, d.q.slice(1)); } if (d.q === "am" || d.q === "af") { if (this.S.ac.dead) return this.say("The infrared hub is offline. Check its power and Wi-Fi"); const L = Object.keys(d.q === "am" ? ACM : ACF), c = d.q === "am" ? this.S.ac.mode : this.S.ac.fan, n = L[(L.indexOf(c) + 1) % L.length]; return d.q === "am" ? this.acMode(this.S.ac.on ? n : c, b) : this.acFan(n, b); } if (d.q === "tm") { if (!this.S.ac.on && !this.S.ac.ends) return this.say("Turn the air conditioner on first"); const L = [30, 60, 120, 240, 0], left = this.S.ac.ends ? (this.S.ac.ends - Date.now()) / 6e4 : -1, n = left < 0 ? 0 : L.findIndex((x) => x > left + 1); this.fire(b); return this.acTimer(L[n < 0 ? 4 : n]); } return this.acTemp(+d.q.slice(1), b); } if (d.tm) return this.acTimer(+d.tm); if (d.am || d.af) return this.S.ac.dead ? this.say("The infrared hub is offline. Check its power and Wi-Fi") : d.am ? this.acMode(d.am, b) : this.acFan(d.af, b);

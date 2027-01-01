@@ -46,3 +46,24 @@ export function pixel(o, t, i, n) {
   }
 }
 export function draw(cv, name, t, n) { const g = cv.getContext("2d"), o = parse(name), w = cv.width / n, h = cv.height; g.clearRect(0, 0, cv.width, h); for (let i = 0; i < n; i++) { const c = pixel(o, t, i, n); g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(i * w + 1, 0, w - 2, h); } }
+
+/* ---------- a mode that suits an album cover ---------- */
+// The built-in modes know seven colors, so the two main colors of the cover pick the closest ones.
+const LONG = { r: "red", g: "green", b: "blue", y: "yellow", c: "cyan", p: "purple", w: "white" };
+export function near([r, g, b]) { const x = Math.max(r, g, b), n = Math.min(r, g, b), d = x - n; if (x < 1 || d / x < 0.2) return "w"; const h = 60 * (x === r ? ((g - b) / d + 6) % 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4); return h < 24 || h >= 342 ? "r" : h < 72 ? "y" : h < 162 ? "g" : h < 200 ? "c" : h < 258 ? "b" : "p"; }
+export const STYLES = ["Mix", "Calm", "Tail", "Flow", "Run"];
+/** modes: what the strip knows. cols: colors of the cover, strongest first. seed: changes with the song. */
+export function suit(modes, cols, style, seed) {
+  const a = near(cols[0]), b = cols.slice(1).map(near).find((x) => x !== a && x !== "w") || "", melk = isMelk(modes), names = melk ? MELK : modes, A = LONG[a], low = names.map((x) => x.toLowerCase()), has = (n) => low.indexOf(n.toLowerCase()), back = seed % 2 ? " Back" : "";
+  const pair = (k) => (b ? [`${a}-${b} ${k}`, `${b}-${a} ${k}`] : []), sets = {
+    Calm: [...pair("gradual"), ...pair("water"), a === "w" ? "White Water" : `${A} tail${back}`],
+    Tail: [`${A} tail${back}`],
+    Flow: [a === "w" ? "White Water" : `${a}-w-${a} flow${back}`],
+    Run: [...(b ? [`${LONG[b]}-dot in ${A} ${back ? "run back" : "running"}`, `${A}-dot in ${LONG[b]} ${back ? "run back" : "running"}`] : []), `${A} ${back ? "run back" : "running"}`],
+  };
+  const st = sets[style] ? style : STYLES[1 + (seed % 4)], M = a === "p" ? "magenta" : A, B = b === "p" ? "magenta" : LONG[b];
+  const want = melk ? sets[st] : [...(b && st === "Calm" ? [`fade ${A} ${B}`, `fade ${B} ${A}`] : []), `breathe ${M}`, "fade 7 colors"];
+  for (const n of want) { const i = has(n); if (i >= 0) return modes[i]; }
+  return "";
+}
+export const seed = (t) => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h >>> 3; };

@@ -1,8 +1,8 @@
 {
   "panel": {
-    "v": "2.6.0",
+    "v": "2.7.0",
     "url": "room-glow.js",
-    "note": "Moving pictures and real names for all 213 RGB modes"
+    "note": "RGB can follow the album cover with moving modes"
   },
   "app": {
     "v": 4,

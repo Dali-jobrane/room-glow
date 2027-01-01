@@ -9,7 +9,7 @@ export const DEF = {
     { k: "focus", n: "Focus", i: "focus", c: "#ffd48a", b: 100, col: "5000", say: "focus music", tv: "", pause: false, on: true },
     { k: "party", n: "Party", i: "spark", c: "#ff8fc4", b: 100, col: "fx", say: "party hits", tv: "", pause: false, on: true },
   ],
-  pc: { name: "PC", on: "turn on PC", off: "turn off PC" }, dev: {},
+  pc: { name: "PC", on: "turn on PC", off: "turn off PC" }, dev: {}, strip: { follow: false, style: "Mix" },
   app: { use: 80, idle: 10, wait: 30, auto: true, dark: 4, start: 1320, end: 420, lite: true, boot: true },
   charge: { on: false, plug: "", low: 20, high: 80 }, updates: "https://raw.githubusercontent.com/Dali-jobrane/room-glow/main/version.json",
 };
