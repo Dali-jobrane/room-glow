@@ -1,13 +1,13 @@
 {
   "panel": {
-    "v": "2.7.0",
+    "v": "2.8.0",
     "url": "room-glow.js",
-    "note": "RGB can follow the album cover with moving modes"
+    "note": "Keeps working while the tablet screen is off"
   },
   "app": {
-    "v": 4,
-    "name": "1.3",
+    "v": 5,
+    "name": "1.4",
     "url": "room-glow.apk",
-    "note": "All RGB modes with speed"
+    "note": "RGB control keeps working with the screen off"
   }
 }

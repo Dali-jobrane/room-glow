@@ -7,7 +7,7 @@ import { KEY, BAT, merge, check, install, ensureDash, ensureBattery, app } from 
 import "./studio.js";
 import { isMelk, label, GROUPS, group, draw, suit, seed, STYLES } from "./modes.js";
 
-const VERSION = "2.7.0";
+const VERSION = "2.8.0";
 // The Bluetooth strip: name, color, what the button shows
 const STRIP = [["Red", [255, 0, 0]], ["Orange", [255, 70, 0]], ["Yellow", [255, 170, 0]], ["Green", [0, 255, 0]], ["Cyan", [0, 255, 200]], ["Blue", [0, 0, 255]], ["Purple", [130, 0, 255]], ["Pink", [255, 0, 110]], ["Warm", [255, 120, 30]], ["White", [255, 255, 255]]];
 // name, LCD label, icon, colour of the moving air
@@ -104,7 +104,7 @@ class RoomGlow extends HTMLElement {
   battery(v, plugged) { const e = this.q(".bat"), k = v + (plugged ? "+" : ""); if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = I(plugged ? "plug" : "battery") + v + "%"; } const h = this.h, now = Date.now(); if (!h || !h.states[BAT] || (this.bv === v && now - this.bt < 48e4)) return; this.bv = v; this.bt = now; Promise.resolve(h.callService("input_number", "set_value", { value: v }, { entity_id: BAT }, false)).catch(() => { this.bt = 0; }); }
   startup() {
     if (this.started || this.preview || !this.h || !this.h.connection) return; this.started = true; const h = this.h; this.setSub = h.connection.subscribeMessage((e) => this.settings(e && e.value), { type: "frontend/subscribe_system_data", key: KEY }); this.setSub.catch(() => {});
-    if (h.callWS && h.user && h.user.is_admin) { ensureDash(h).catch(() => {}); if (app()) ensureBattery(h).catch(() => {}); const look = () => check(this.U.updates).then((u) => this.offer(u)).catch(() => {}); setTimeout(look, 20000); this.upT = setInterval(look, 216e5); }
+    if (h.callWS && h.user && h.user.is_admin) { ensureDash(h).catch(() => {}); if (app()) { const ha = document.querySelector("home-assistant"); if (ha && h.suspendWhenHidden !== false) ha.dispatchEvent(new CustomEvent("hass-suspend-when-hidden", { detail: { suspend: false } })); } if (app()) ensureBattery(h).catch(() => {}); const look = () => check(this.U.updates).then((u) => this.offer(u)).catch(() => {}); setTimeout(look, 20000); this.upT = setInterval(look, 216e5); }
   }
   offer(u) { this.up = u; const e = this.q(".upd"), x = u.panel || u.app; cls(e, "on", !!x); if (x) { txt(e.querySelector("b"), "Update ready"); txt(e.querySelector("span"), x.note || "Tap to install"); } }
   unsub() { (this.subs || []).forEach((p) => p.then((f) => f && f()).catch(() => {})); this.subs = null; }

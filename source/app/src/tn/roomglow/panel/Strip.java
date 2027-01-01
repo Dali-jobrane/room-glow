@@ -62,6 +62,8 @@ final class Strip {
 
     void show(StripCode.Look l) {
         if (prefs.strip().isEmpty()) return;
+        // The same order again means the person sees something else (a remote or a power cut), so say everything anew.
+        if (l.same(want) && l.same(have)) have = null;
         want = l; h.removeCallbacks(rest);
         if (gatt == null) { h.removeCallbacks(again); tries = 0; connect(); }
         else if (pipe != null && queue.isEmpty() && flying == null && sending == null) pump();

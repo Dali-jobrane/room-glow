@@ -40,7 +40,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    static final String PANEL = "2.5.0"; // version of assets/panel.js
+    static final String PANEL = "2.8.0"; // version of assets/panel.js
     private final Handler h = new Handler();
     private Prefs prefs;
     private WebView web;
@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private void open() {
         h.removeCallbacks(retry);
         String base = WebSettings.getDefaultUserAgent(this);
-        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.3" + (prefs.lite() ? " lite" : ""));
+        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.4" + (prefs.lite() ? " lite" : ""));
         loaded = prefs.url() + prefs.lite();
         failed = false;
         say("\u062c\u0627\u0631\u064d \u0641\u062a\u062d \u0627\u0644\u0644\u0648\u062d\u0629");
@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
     /** Called from the page. These run on another thread. */
     private final class Bridge {
         @JavascriptInterface public void night(final boolean on) { runOnUiThread(new Runnable() { @Override public void run() { sleeping = on; light(true); } }); }
-        @JavascriptInterface public int version() { return 4; }
+        @JavascriptInterface public int version() { return 5; }
         /** The linked strip and every moving mode its model knows. */
         @JavascriptInterface public String stripInfo() {
             JSONObject o = new JSONObject();
@@ -277,9 +277,19 @@ public final class MainActivity extends Activity {
         touched = SystemClock.elapsedRealtime(); target = -1; h.removeCallbacks(tick); h.post(tick);
         Strip.get(this).listen(new Strip.Listener() { @Override public void link(String s) { tellStrip(); } });
         Strip.get(this).hello();
+        keep();
     }
-    @Override protected void onPause() { Strip.get(this).listen(null); h.removeCallbacks(tick); web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
+    @Override protected void onPause() {
+        // With a linked strip the page keeps running, so voice and phone commands still reach it.
+        if (!linked()) { Strip.get(this).listen(null); h.removeCallbacks(tick); web.onPause(); }
+        super.onPause();
+    }
+    private boolean linked() { return !prefs.strip().isEmpty(); }
+    private void keep() {
+        Intent i = new Intent(this, KeepService.class);
+        if (linked()) startService(i); else stopService(i);
+    }
+    @Override protected void onDestroy() { Strip.get(this).listen(null); stopService(new Intent(this, KeepService.class)); h.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.rgBack?window.rgBack():0", new ValueCallback<String>() {
             @Override public void onReceiveValue(String r) { if (!"1".equals(r)) startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }
