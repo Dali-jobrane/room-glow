@@ -1,8 +1,8 @@
 {
   "panel": {
-    "v": "2.9.0",
+    "v": "2.10.0",
     "url": "room-glow.js",
-    "note": "Add more RGB strips from the settings"
+    "note": "Phone shortcuts can open any part of the panel"
   },
   "app": {
     "v": 6,

@@ -7,7 +7,7 @@ import { KEY, BAT, merge, check, install, ensureDash, ensureBattery, app } from 
 import "./studio.js";
 import { isMelk, label, GROUPS, group, draw, suit, seed, STYLES } from "./modes.js";
 
-const VERSION = "2.9.0";
+const VERSION = "2.10.0";
 // The Bluetooth strip: name, color, what the button shows
 const STRIP = [["Red", [255, 0, 0]], ["Orange", [255, 70, 0]], ["Yellow", [255, 170, 0]], ["Green", [0, 255, 0]], ["Cyan", [0, 255, 200]], ["Blue", [0, 0, 255]], ["Purple", [130, 0, 255]], ["Pink", [255, 0, 110]], ["Warm", [255, 120, 30]], ["White", [255, 255, 255]]];
 // name, LCD label, icon, colour of the moving air
@@ -140,8 +140,12 @@ class RoomGlow extends HTMLElement {
     this.onK = (e) => { if (e.key === "Escape") this.view !== "home" && this.go("home"); }; addEventListener("keydown", this.onK); this.onF = () => { if (!document.fullscreenElement && this.kio && this.kio !== "cfg" && this.fsOn) { this.fsOn = false; this.kiosk(false); } }; document.addEventListener("fullscreenchange", this.onF);
     if (!this.preview) if (this.c.kiosk || store.get("kiosk") === "1" || (/RoomGlowApp/.test(navigator.userAgent) && store.get("kiosk") !== "0")) this.kiosk(true, true);
     this.fit(); this.sec = setInterval(() => this.clock(), 1000); this.loop = (t) => { if (!this.run) return; if (this.lite) return this.liteLoop(t); this.raf = requestAnimationFrame(this.loop); this.frame(t); }; this.raf = requestAnimationFrame(this.loop); if (this.h) { this.forecasts(); this.startup(); }
+    if (!this.preview) { this.onL = () => this.link(); addEventListener("location-changed", this.onL); addEventListener("popstate", this.onL); setTimeout(this.onL, 60); }
   }
+  // A link such as /home-tablet/home?v=climate opens that part of the panel, for shortcuts on a phone.
+  link() { const v = { lamp: "lampv", rgb: "stripv", climate: "climate", tv: "tvv", music: "player", home: "home" }[new URLSearchParams(location.search).get("v")]; if (!v || !this.run) return; if (this.resting) this.wake(); this.go(v); try { history.replaceState(history.state, "", location.pathname); } catch (e) { /* stays as it is */ } }
   disconnectedCallback() {
+    if (this.onL) { removeEventListener("location-changed", this.onL); removeEventListener("popstate", this.onL); }
     this.run = false; cancelAnimationFrame(this.raf); clearTimeout(this.lt); clearInterval(this.sec); clearInterval(this.artT); this.artT = 0; this.ro && this.ro.disconnect(); removeEventListener("resize", this.onR); removeEventListener("scroll", this.onS); removeEventListener("keydown", this.onK); document.removeEventListener("fullscreenchange", this.onF);
     this.unsub(); this.setSub && this.setSub.then((f) => f && f()).catch(() => {}); clearInterval(this.upT); this.started = false; if (this.kio) this.kiosk(false, true);
   }
