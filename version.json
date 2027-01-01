@@ -5,9 +5,9 @@
     "note": "New iPhone layout: the whole room on one screen"
   },
   "app": {
-    "v": 6,
-    "name": "1.5",
+    "v": 7,
+    "name": "1.6",
     "url": "room-glow.apk",
-    "note": "More than one RGB strip"
+    "note": "New Smart Room logo"
   }
 }

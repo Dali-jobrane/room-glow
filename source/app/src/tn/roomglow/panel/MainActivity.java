@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private void open() {
         h.removeCallbacks(retry);
         String base = WebSettings.getDefaultUserAgent(this);
-        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.5" + (prefs.lite() ? " lite" : ""));
+        web.getSettings().setUserAgentString(base + " RoomGlowApp/1.6" + (prefs.lite() ? " lite" : ""));
         loaded = prefs.url() + prefs.lite();
         failed = false;
         say("\u062c\u0627\u0631\u064d \u0641\u062a\u062d \u0627\u0644\u0644\u0648\u062d\u0629");
