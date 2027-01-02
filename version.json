@@ -1,8 +1,8 @@
 {
   "panel": {
-    "v": "2.12.0",
+    "v": "2.13.0",
     "url": "room-glow.js",
-    "note": "PS5: the game you play, with its cover"
+    "note": "PS5 power button on the TV screen"
   },
   "app": {
     "v": 7,

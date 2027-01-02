@@ -4,6 +4,7 @@ const P = {
   pause: `<rect ${f} x="6.4" y="5" width="4" height="14" rx="1.5"/><rect ${f} x="13.6" y="5" width="4" height="14" rx="1.5"/>`,
   next: `<path ${f} d="M5.6 6.5v11a.9.9 0 0 0 1.4.8l8.2-5.5a.9.9 0 0 0 0-1.5L7 5.7a.9.9 0 0 0-1.4.8z"/><path d="M18.4 6.2v11.6"/>`,
   prev: `<path ${f} d="M18.4 6.5v11a.9.9 0 0 1-1.4.8l-8.2-5.5a.9.9 0 0 1 0-1.5L17 5.7a.9.9 0 0 1 1.4.8z"/><path d="M5.6 6.2v11.6"/>`,
+  pad: '<rect x="2.4" y="6.6" width="19.2" height="11" rx="5.2"/><path d="M5.9 12.1h4M7.9 10.1v4"/><path d="M14.9 13.4h.01M17.7 10.9h.01" stroke-width="2.6"/>',
   power: '<path d="M12 3.6v8M7.3 6.6a7.6 7.6 0 1 0 9.4 0"/>',
   plus: '<path d="M12 5.5v13M5.5 12h13"/>', minus: '<path d="M5.5 12h13"/>',
   up: '<path d="M6 14.5l6-6 6 6"/>', down: '<path d="M6 9.5l6 6 6-6"/>', left: '<path d="M14.5 6l-6 6 6 6"/>', right: '<path d="M9.5 6l6 6-6 6"/>',
